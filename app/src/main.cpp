@@ -2,10 +2,13 @@
 #include "GameLink.h"
 #include "MapView.h"
 #include "Monitors.h"
+#include "TerrainMap.h"
 
 #include <shellapi.h>
 
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -25,6 +28,7 @@ namespace
 		ComPtr<ID2D1HwndRenderTarget> target;
 		std::unique_ptr<MapView>      view;
 		GameLink                      game;  // not open: play the demo route
+		std::filesystem::path         data;  // Skyrim's Data folder
 		bool                          windowed{};
 		std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 	};
@@ -117,35 +121,64 @@ namespace
 		}
 	}
 
+	HRESULT SavePng(App& a_app, IWICBitmapSource* a_picture, const wchar_t* a_file)
+	{
+		ComPtr<IWICStream>            stream;
+		ComPtr<IWICBitmapEncoder>     encoder;
+		ComPtr<IWICBitmapFrameEncode> frame;
+
+		HRESULT hr = a_app.wic->CreateStream(&stream);
+		if (SUCCEEDED(hr)) hr = stream->InitializeFromFilename(a_file, GENERIC_WRITE);
+		if (SUCCEEDED(hr)) hr = a_app.wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder);
+		if (SUCCEEDED(hr)) hr = encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache);
+		if (SUCCEEDED(hr)) hr = encoder->CreateNewFrame(&frame, nullptr);
+		if (SUCCEEDED(hr)) hr = frame->Initialize(nullptr);
+		if (SUCCEEDED(hr)) hr = frame->WriteSource(a_picture, nullptr);
+		if (SUCCEEDED(hr)) hr = frame->Commit();
+		if (SUCCEEDED(hr)) hr = encoder->Commit();
+		return hr;
+	}
+
+	// Saves the whole terrain map of a worldspace, plus a .txt report next to it.
+	int ExportMap(App& a_app, const std::wstring& a_world, const std::filesystem::path& a_file)
+	{
+		std::string world;
+		for (const auto c : a_world) {
+			world.push_back(static_cast<char>(c));  // editor IDs are plain ASCII
+		}
+		auto map = BuildTerrainMap(a_app.data, world);
+		if (map.error.empty()) {
+			ComPtr<IWICBitmap> bitmap;
+			HRESULT hr = a_app.wic->CreateBitmapFromMemory(map.width, map.height, GUID_WICPixelFormat32bppBGRA,
+				map.width * 4, static_cast<UINT>(map.bgra.size()), map.bgra.data(), &bitmap);
+			if (SUCCEEDED(hr)) hr = SavePng(a_app, bitmap.Get(), a_file.c_str());
+			if (FAILED(hr)) map.error = "the picture could not be saved";
+		}
+		auto report = a_file;
+		std::ofstream(report.replace_extension(L".txt")) << map.report << (map.error.empty() ? "OK" : "ERROR: " + map.error) << "\n";
+		return map.error.empty() ? 0 : 1;
+	}
+
 	// Draws one frame into a PNG file, without opening a window.
 	HRESULT SaveSnapshot(App& a_app, const wchar_t* a_file)
 	{
 		constexpr UINT                width = 1920, height = 1080;
 		ComPtr<IWICBitmap>            bitmap;
 		ComPtr<ID2D1RenderTarget>     target;
-		ComPtr<IWICStream>            stream;
-		ComPtr<IWICBitmapEncoder>     encoder;
-		ComPtr<IWICBitmapFrameEncode> frame;
 
 		HRESULT hr = a_app.wic->CreateBitmap(width, height, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bitmap);
 		if (SUCCEEDED(hr)) hr = a_app.d2d->CreateWicBitmapRenderTarget(bitmap.Get(), TargetProperties(), &target);
 		if (FAILED(hr)) return hr;
 
+		const auto state = CurrentState(a_app, 19.5);
 		target->BeginDraw();
-		a_app.view->Draw(*target.Get(), CurrentState(a_app, 19.5), 1.0f);
+		a_app.view->Draw(*target.Get(), state, 1.0f);  // starts loading the map
+		a_app.view->WaitForTerrain();
+		a_app.view->Draw(*target.Get(), state, 1.0f);
 		hr = target->EndDraw();
 		a_app.view->ReleaseTargetResources();
 
-		if (SUCCEEDED(hr)) hr = a_app.wic->CreateStream(&stream);
-		if (SUCCEEDED(hr)) hr = stream->InitializeFromFilename(a_file, GENERIC_WRITE);
-		if (SUCCEEDED(hr)) hr = a_app.wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder);
-		if (SUCCEEDED(hr)) hr = encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache);
-		if (SUCCEEDED(hr)) hr = encoder->CreateNewFrame(&frame, nullptr);
-		if (SUCCEEDED(hr)) hr = frame->Initialize(nullptr);
-		if (SUCCEEDED(hr)) hr = frame->WriteSource(bitmap.Get(), nullptr);
-		if (SUCCEEDED(hr)) hr = frame->Commit();
-		if (SUCCEEDED(hr)) hr = encoder->Commit();
-		return hr;
+		return SUCCEEDED(hr) ? SavePng(a_app, bitmap.Get(), a_file) : hr;
 	}
 
 	std::filesystem::path ExeFolder()
@@ -155,7 +188,14 @@ namespace
 		return std::filesystem::path(path).parent_path();
 	}
 
-	int Run(HINSTANCE a_instance, App& a_app, const wchar_t* a_snapshot)
+	struct Options
+	{
+		const wchar_t* snapshot{};     // --snapshot <file.png>
+		const wchar_t* exportWorld{};  // --export-map <worldspace> <file.png>
+		const wchar_t* exportFile{};
+	};
+
+	int Run(HINSTANCE a_instance, App& a_app, const Options& a_options)
 	{
 		if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, a_app.d2d.GetAddressOf())) ||
 			FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&a_app.wic))) ||
@@ -164,10 +204,13 @@ namespace
 			MessageBoxW(nullptr, L"Could not start Direct2D.", kTitle, MB_ICONERROR);
 			return 1;
 		}
-		a_app.view = std::make_unique<MapView>(ExeFolder() / L"maps", a_app.wic.Get(), a_app.dwrite.Get());
+		a_app.view = std::make_unique<MapView>(ExeFolder() / L"maps", a_app.data, a_app.wic.Get(), a_app.dwrite.Get());
 
-		if (a_snapshot) {
-			return SUCCEEDED(SaveSnapshot(a_app, a_snapshot)) ? 0 : 1;
+		if (a_options.exportFile) {
+			return ExportMap(a_app, a_options.exportWorld, a_options.exportFile);
+		}
+		if (a_options.snapshot) {
+			return SUCCEEDED(SaveSnapshot(a_app, a_options.snapshot)) ? 0 : 1;
 		}
 
 		// Default: fill the second monitor. With --window: a normal window, for testing.
@@ -221,15 +264,25 @@ int WINAPI wWinMain(_In_ HINSTANCE a_instance, _In_opt_ HINSTANCE, _In_ PWSTR, _
 
 	int result = 0;
 	{
-		App            app;  // must be gone before CoUninitialize
-		const wchar_t* snapshot = nullptr;
-		DWORD          gameProcessId = 0;
+		App     app;  // must be gone before CoUninitialize
+		Options options;
+		DWORD   gameProcessId = 0;
+
+		// Installed as Data/SKSE/Plugins/SecondScreenMap/SecondScreenMapApp.exe
+		if (const auto data = ExeFolder() / L".." / L".." / L".."; std::filesystem::exists(data / L"Skyrim.esm")) {
+			app.data = data;
+		}
 		for (int i = 1; i < __argc; ++i) {
 			const std::wstring_view arg = __wargv[i];
 			if (arg == L"--window") {
 				app.windowed = true;
 			} else if (arg == L"--snapshot" && i + 1 < __argc) {
-				snapshot = __wargv[++i];
+				options.snapshot = __wargv[++i];
+			} else if (arg == L"--export-map" && i + 2 < __argc) {
+				options.exportWorld = __wargv[++i];
+				options.exportFile = __wargv[++i];
+			} else if (arg == L"--data" && i + 1 < __argc) {
+				app.data = __wargv[++i];
 			} else if (arg == L"--game" && i + 1 < __argc) {
 				gameProcessId = wcstoul(__wargv[++i], nullptr, 10);
 			}
@@ -238,7 +291,7 @@ int WINAPI wWinMain(_In_ HINSTANCE a_instance, _In_opt_ HINSTANCE, _In_ PWSTR, _
 		if (gameProcessId != 0 && !app.game.Open(gameProcessId)) {
 			result = 3;
 		} else {
-			result = Run(a_instance, app, snapshot);
+			result = Run(a_instance, app, options);
 		}
 	}
 	CoUninitialize();

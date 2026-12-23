@@ -5,3 +5,8 @@ target_include_directories(FakeGame PRIVATE ${CMAKE_SOURCE_DIR}/plugin/src ${CMA
 target_compile_definitions(FakeGame PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(FakeGame PRIVATE /W4 /utf-8 /permissive-)
 target_link_libraries(FakeGame PRIVATE user32)
+
+add_executable(TerrainMapTest TerrainMapTest.cpp)
+target_compile_definitions(TerrainMapTest PRIVATE NOMINMAX)
+target_compile_options(TerrainMapTest PRIVATE /W4 /utf-8 /permissive-)
+target_link_libraries(TerrainMapTest PRIVATE TerrainMap)

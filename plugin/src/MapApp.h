@@ -19,5 +19,7 @@ namespace MapApp
 
 	void Publish(const MapData& a_data);
 
+	// Skyrim's Data folder, and the app inside it.
+	std::filesystem::path DataFolder();
 	std::filesystem::path DefaultPath();
 }

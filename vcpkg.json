@@ -6,6 +6,7 @@
   "dependencies": [
     "directxmath",
     "directxtk",
+    "lz4",
     "rapidcsv",
     {
       "name": "spdlog",

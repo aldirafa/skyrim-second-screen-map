@@ -11,7 +11,7 @@ static void Start()
 		SKSE::log::error("Could not create shared memory (Windows error {}).", error);
 		return;
 	}
-	if (const auto error = MapApp::Launch(MapApp::DefaultPath())) {
+	if (const auto error = MapApp::Launch(MapApp::DefaultPath(), L"--data \"" + MapApp::DataFolder().wstring() + L"\"")) {
 		SKSE::log::error("Could not start SecondScreenMapApp.exe (Windows error {}).", error);
 		return;
 	}

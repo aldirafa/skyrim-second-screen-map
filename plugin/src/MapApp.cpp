@@ -54,9 +54,14 @@ void MapApp::Publish(const MapData& a_data)
 	}
 }
 
-std::filesystem::path MapApp::DefaultPath()
+std::filesystem::path MapApp::DataFolder()
 {
 	std::wstring game(32768, L'\0');
 	game.resize(GetModuleFileNameW(nullptr, game.data(), static_cast<DWORD>(game.size())));
-	return std::filesystem::path(game).parent_path() / L"Data" / L"SKSE" / L"Plugins" / L"SecondScreenMap" / L"SecondScreenMapApp.exe";
+	return std::filesystem::path(game).parent_path() / L"Data";
+}
+
+std::filesystem::path MapApp::DefaultPath()
+{
+	return DataFolder() / L"SKSE" / L"Plugins" / L"SecondScreenMap" / L"SecondScreenMapApp.exe";
 }

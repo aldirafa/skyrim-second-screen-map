@@ -1,6 +1,7 @@
 #include "MapView.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <format>
 #include <utility>
@@ -28,18 +29,25 @@ namespace
 	}
 }
 
-MapView::MapView(std::filesystem::path a_mapsFolder, IWICImagingFactory* a_wic, IDWriteFactory* a_dwrite) :
-	_mapsFolder(std::move(a_mapsFolder)), _wic(a_wic), _dwrite(a_dwrite)
+MapView::MapView(std::filesystem::path a_mapsFolder, std::filesystem::path a_dataFolder, IWICImagingFactory* a_wic, IDWriteFactory* a_dwrite) :
+	_mapsFolder(std::move(a_mapsFolder)), _dataFolder(std::move(a_dataFolder)), _wic(a_wic), _dwrite(a_dwrite)
 {}
+
+MapView::~MapView()
+{
+	StopTerrain();
+}
 
 void MapView::ReleaseTargetResources()
 {
+	StopTerrain();
 	_image.Reset();
 	_worldLoaded = false;
 }
 
 void MapView::LoadWorld(ID2D1RenderTarget& a_target, const std::wstring& a_world)
 {
+	StopTerrain();
 	_worldLoaded = true;
 	_world = a_world;
 	_image.Reset();
@@ -53,25 +61,80 @@ void MapView::LoadWorld(ID2D1RenderTarget& a_target, const std::wstring& a_world
 
 	wchar_t name[MAX_PATH]{};
 	GetPrivateProfileStringW(a_world.c_str(), L"Image", L"", name, MAX_PATH, ini.c_str());
-	if (!name[0]) {
-		_note = L"no map set up for " + a_world;
-		return;
+	if (name[0]) {
+		LoadPicture(a_target, name);
+	} else if (_dataFolder.empty()) {
+		_note = L"Skyrim's Data folder is not known";
+	} else {
+		StartTerrain(a_world);
 	}
+}
 
-	const auto                    file = _mapsFolder / name;
+void MapView::LoadPicture(ID2D1RenderTarget& a_target, const std::wstring& a_name)
+{
+	const auto                    file = _mapsFolder / a_name;
 	ComPtr<IWICBitmapDecoder>     decoder;
 	ComPtr<IWICBitmapFrameDecode> frame;
 	ComPtr<IWICFormatConverter>   converter;
 	if (!std::filesystem::exists(file)) {
-		_note = std::format(L"{} not found", name);
+		_note = a_name + L" not found";
 	} else if (FAILED(_wic->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)) ||
 			   FAILED(decoder->GetFrame(0, &frame)) ||
 			   FAILED(_wic->CreateFormatConverter(&converter)) ||
 			   FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) ||
 			   FAILED(a_target.CreateBitmapFromWicBitmap(converter.Get(), &_image))) {
 		_image.Reset();
-		_note = std::format(L"{} could not be opened (limit here: {} px per side)", name, a_target.GetMaximumBitmapSize());
+		_note = std::format(L"{} could not be opened (limit here: {} px per side)", a_name, a_target.GetMaximumBitmapSize());
 	}
+}
+
+void MapView::StartTerrain(const std::wstring& a_world)
+{
+	_note = L"building the map...";
+	_terrainStop = {};
+
+	// Worldspace editor IDs are plain ASCII.
+	std::string world;
+	for (const auto c : a_world) {
+		world.push_back(static_cast<char>(c));
+	}
+	_terrain = std::async(std::launch::async, [data = _dataFolder, world, stop = _terrainStop.get_token()] {
+		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);  // the game goes first
+		return BuildTerrainMap(data, world, stop);
+	});
+}
+
+void MapView::StopTerrain()
+{
+	_terrainStop.request_stop();
+	_terrain = {};  // waits for the thread, which stops at the next tile
+}
+
+void MapView::WaitForTerrain() const
+{
+	if (_terrain.valid()) {
+		_terrain.wait();
+	}
+}
+
+void MapView::FinishTerrain(ID2D1RenderTarget& a_target)
+{
+	if (!_terrain.valid() || _terrain.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+		return;
+	}
+	const auto map = _terrain.get();
+	if (!map.error.empty()) {
+		_note.assign(map.error.begin(), map.error.end());
+		return;
+	}
+
+	const auto properties = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+	if (FAILED(a_target.CreateBitmap(D2D1::SizeU(map.width, map.height), map.bgra.data(), map.width * 4, properties, &_image))) {
+		_note = std::format(L"the map is too large for this graphics card ({}x{} px)", map.width, map.height);
+		return;
+	}
+	_bounds = { map.west * kCellSize, map.east * kCellSize, map.south * kCellSize, map.north * kCellSize };
+	_note.clear();
 }
 
 void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, float a_uiScale)
@@ -90,6 +153,7 @@ void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, flo
 	if (!_worldLoaded || _world != a_player.mapWorld) {
 		LoadWorld(a_target, a_player.mapWorld);
 	}
+	FinishTerrain(a_target);
 
 	const auto size = a_target.GetSize();
 	const auto cells = std::max(1u, GetPrivateProfileIntW(L"View", L"CellsAcross", 24, (_mapsFolder / L"maps.ini").c_str()));
