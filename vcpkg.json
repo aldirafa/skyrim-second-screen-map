@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "skyrim-second-screen-map",
+  "version-semver": "0.1.0",
+  "supports": "windows & x64",
+  "dependencies": [
+    "directxmath",
+    "directxtk",
+    "rapidcsv",
+    {
+      "name": "spdlog",
+      "default-features": false,
+      "features": [ "wchar" ]
+    }
+  ]
+}

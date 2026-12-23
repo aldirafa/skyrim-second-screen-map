@@ -1,1 +1,43 @@
 # skyrim-second-screen-map
+
+Mod Skyrim yang menampilkan map live dengan posisi player di monitor kedua.
+
+Target: Skyrim Anniversary Edition 1.6.1179 (GOG), SKSE64 2.2.6.
+
+## Status
+
+- [ ] Tahap 1: plugin SKSE minimal
+- [ ] Tahap 2: baca posisi, arah, dan worldspace player
+- [ ] Tahap 3: aplikasi map di monitor kedua
+- [ ] Tahap 4: sambungkan lewat shared memory
+- [ ] Tahap 5: kalibrasi, interior, Solstheim
+
+## Build
+
+Butuh Visual Studio dengan workload *Desktop development with C++* (termasuk
+CMake dan vcpkg) dan Git.
+
+Buka **x64 Native Tools Command Prompt for VS**, lalu:
+
+```bat
+git clone --recurse-submodules https://github.com/aldirafa/skyrim-second-screen-map.git
+cd skyrim-second-screen-map
+cmake --preset release
+cmake --build --preset install
+```
+
+Hasilnya ada di `dist/SKSE/Plugins/SecondScreenMap.dll`.
+
+## Pasang
+
+Salin folder `dist/SKSE` ke folder `Data` Skyrim, atau jadikan isi `dist`
+sebagai mod di mod manager. Butuh SKSE64 dan Address Library for SKSE Plugins.
+
+Log: `Documents/My Games/Skyrim Special Edition GOG/SKSE/SecondScreenMap.log`
+
+## Struktur
+
+| Path | Isi |
+|---|---|
+| `plugin/` | Plugin SKSE (DLL yang dimuat game) |
+| `extern/CommonLibSSE-NG` | Library untuk mengakses engine Skyrim (submodule, v22.3.0, GPL-3.0) |
