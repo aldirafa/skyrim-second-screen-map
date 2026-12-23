@@ -7,7 +7,7 @@ Target: Skyrim Anniversary Edition 1.6.1179 (GOG), SKSE64 2.2.6.
 ## Status
 
 - [x] Tahap 1: plugin SKSE minimal
-- [ ] Tahap 2: baca posisi, arah, dan worldspace player
+- [x] Tahap 2: baca posisi, arah, dan worldspace player
 - [ ] Tahap 3: aplikasi map di monitor kedua
 - [ ] Tahap 4: sambungkan lewat shared memory
 - [ ] Tahap 5: kalibrasi, interior, Solstheim
@@ -26,7 +26,16 @@ cmake --preset release
 cmake --build --preset install
 ```
 
-Hasilnya ada di `dist/SKSE/Plugins/SecondScreenMap.dll`.
+Hasilnya ada di `dist/SKSE/Plugins/`: `SecondScreenMap.dll` (plugin) dan
+`SecondScreenMap/SecondScreenMapApp.exe` (aplikasi map).
+
+## Aplikasi map
+
+Tanpa argumen, map memenuhi monitor kedua. Tutup dengan Esc setelah window-nya
+diklik. `--window` membuka window biasa, dan `--snapshot file.png` menyimpan satu
+frame ke gambar.
+
+Gambar map ditaruh di folder `maps` di sebelah `.exe`, dan diatur di `maps.ini`.
 
 ## Pasang
 
@@ -40,4 +49,5 @@ Log: `Documents/My Games/Skyrim Special Edition GOG/SKSE/SecondScreenMap.log`
 | Path | Isi |
 |---|---|
 | `plugin/` | Plugin SKSE (DLL yang dimuat game) |
+| `app/` | Aplikasi map di monitor kedua (Win32 + Direct2D) |
 | `extern/CommonLibSSE-NG` | Library untuk mengakses engine Skyrim (submodule, v22.3.0, GPL-3.0) |

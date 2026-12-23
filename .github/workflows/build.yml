@@ -36,6 +36,34 @@ jobs:
           cmake --build --preset install || exit /b 1
           dumpbin /exports dist\SKSE\Plugins\SecondScreenMap.dll
 
+      - name: Test the map app
+        shell: pwsh
+        run: |
+          $exe = "dist/SKSE/Plugins/SecondScreenMap/SecondScreenMapApp.exe"
+          function Snap($name) {
+            $p = Start-Process $exe "--snapshot", $name -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "Snapshot $name failed: $($p.ExitCode)" }
+          }
+          Snap grid.png
+          # Use a picture as the map, to test loading one.
+          $maps = "dist/SKSE/Plugins/SecondScreenMap/maps"
+          Copy-Item grid.png "$maps/Tamriel.png"
+          Snap image.png
+          Remove-Item "$maps/Tamriel.png"
+          # The real window must stay open.
+          $p = Start-Process $exe "--window" -PassThru
+          Start-Sleep 4
+          $p.Refresh()
+          if ($p.HasExited) { throw "Window closed by itself: $($p.ExitCode)" }
+          "Window title: $($p.MainWindowTitle)"
+          if (-not $p.CloseMainWindow() -or -not $p.WaitForExit(5000)) { throw "Window did not close" }
+          "Exit code: $($p.ExitCode)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: "*.png"
+
       - uses: actions/upload-artifact@v4
         with:
           name: SecondScreenMap

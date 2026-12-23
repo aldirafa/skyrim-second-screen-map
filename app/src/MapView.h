@@ -1,0 +1,47 @@
+#pragma once
+
+#include "PlayerState.h"
+
+#include <windows.h>
+
+#include <d2d1.h>
+#include <dwrite.h>
+#include <wincodec.h>
+#include <wrl/client.h>
+
+#include <filesystem>
+#include <string>
+
+// Draws the map and the player. It only needs a Direct2D target, so the same
+// code draws to the window and to a picture file.
+class MapView
+{
+public:
+	MapView(std::filesystem::path a_mapsFolder, IWICImagingFactory* a_wic, IDWriteFactory* a_dwrite);
+
+	void Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, float a_uiScale);
+
+	// Pictures live on the graphics card of one target. Call when that target is gone.
+	void ReleaseTargetResources();
+
+private:
+	struct Bounds
+	{
+		float west{}, east{}, south{}, north{};  // game units
+	};
+
+	void LoadWorld(ID2D1RenderTarget& a_target, const std::wstring& a_world);
+	void DrawGrid(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, D2D1_POINT_2F a_center, float a_scale);
+	void DrawPlayer(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, D2D1_POINT_2F a_at, float a_heading, float a_uiScale);
+	void DrawLabel(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, const std::wstring& a_text, float a_uiScale);
+
+	std::filesystem::path                      _mapsFolder;
+	Microsoft::WRL::ComPtr<IWICImagingFactory> _wic;
+	Microsoft::WRL::ComPtr<IDWriteFactory>     _dwrite;
+
+	bool                                 _worldLoaded{};
+	std::wstring                         _world;
+	Bounds                               _bounds;
+	Microsoft::WRL::ComPtr<ID2D1Bitmap>  _image;  // null: draw a grid instead
+	std::wstring                         _note;   // why there is no picture
+};

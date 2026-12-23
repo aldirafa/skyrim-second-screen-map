@@ -13,3 +13,4 @@ set(BUILD_TESTS OFF CACHE BOOL "Skip CommonLibSSE-NG's own tests" FORCE)
 add_subdirectory(extern/CommonLibSSE-NG EXCLUDE_FROM_ALL)
 
 add_subdirectory(plugin)
+add_subdirectory(app)
