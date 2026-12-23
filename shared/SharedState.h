@@ -24,41 +24,73 @@ struct MapData
 	std::uint32_t interior{};    // 1 = indoors
 };
 
+enum class MarkerKind : std::uint16_t
+{
+	Place,
+	City,
+	Town,
+	Cave,
+	Fort,
+	Ruin,
+	QuestTarget,
+	PlayerSet  // the marker players can put on the map themselves
+};
+
+struct MarkerData
+{
+	float         x{}, y{};
+	MarkerKind    kind{};
+	std::uint16_t discovered{};  // 0 = only heard of, 1 = has been there
+	char          name[64]{};    // as UTF-8
+};
+
+struct MarkerList
+{
+	std::uint32_t count{};
+	MarkerData    markers[1024]{};
+};
+
 // The reader must never see half of an update. The writer makes `sequence` odd
 // while it is busy; the reader tries again if it was odd or changed meanwhile.
 // This is called a seqlock: the game never has to wait for the map app.
-struct SharedState
+template <class T>
+struct Shared
 {
 	std::atomic<std::uint32_t> sequence;
-	MapData                    data;
+	T                          data;
 
-	void Write(const MapData& a_data)
+	void Write(const T& a_data)
 	{
 		const auto start = sequence.load(std::memory_order_relaxed);
 		sequence.store(start + 1, std::memory_order_relaxed);
 		std::atomic_thread_fence(std::memory_order_release);
-		std::memcpy(&data, &a_data, sizeof(data));
+		std::memcpy(static_cast<void*>(&data), &a_data, sizeof(data));
 		sequence.store(start + 2, std::memory_order_release);
 	}
 
-	// False if the writer kept interfering; just keep the previous data then.
-	bool Read(MapData& a_out) const
+	// False if the writer kept interfering. a_out may then be half updated, so
+	// throw it away and use the previous data.
+	bool Read(T& a_out) const
 	{
 		for (int attempt = 0; attempt < 100; ++attempt) {
 			const auto before = sequence.load(std::memory_order_acquire);
 			if (before % 2 != 0) {
 				continue;
 			}
-			MapData copy;
-			std::memcpy(&copy, &data, sizeof(copy));
+			std::memcpy(static_cast<void*>(&a_out), &data, sizeof(a_out));
 			std::atomic_thread_fence(std::memory_order_acquire);
 			if (sequence.load(std::memory_order_relaxed) == before) {
-				a_out = copy;
 				return true;
 			}
 		}
 		return false;
 	}
+};
+
+struct SharedState
+{
+	Shared<MapData>    player;   // written every frame
+	Shared<MarkerList> markers;  // written when something changed
 };
 static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
 

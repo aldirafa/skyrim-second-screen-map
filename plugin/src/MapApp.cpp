@@ -50,7 +50,14 @@ unsigned long MapApp::Launch(const std::filesystem::path& a_exe, const std::wstr
 void MapApp::Publish(const MapData& a_data)
 {
 	if (shared) {
-		shared->Write(a_data);
+		shared->player.Write(a_data);
+	}
+}
+
+void MapApp::Publish(const MarkerList& a_markers)
+{
+	if (shared) {
+		shared->markers.Write(a_markers);
 	}
 }
 

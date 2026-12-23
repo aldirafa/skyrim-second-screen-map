@@ -1,5 +1,7 @@
 #include "GameLink.h"
 
+#include <algorithm>
+
 namespace
 {
 	std::wstring FromUtf8(const char* a_text)
@@ -46,6 +48,24 @@ bool GameLink::GameHasExited() const
 
 PlayerState GameLink::Read()
 {
-	_shared->Read(_last);  // on failure _last keeps the previous frame
+	if (MapData fresh; _shared->player.Read(fresh)) {
+		_last = fresh;
+	}
 	return { _last.x, _last.y, _last.heading, FromUtf8(_last.place), FromUtf8(_last.mapWorld), _last.interior != 0 };
+}
+
+const std::vector<MapMarker>& GameLink::ReadMarkers()
+{
+	// Markers rarely change, so do the work only when the plugin has written.
+	const auto sequence = _shared->markers.sequence.load(std::memory_order_acquire);
+	if (sequence != _markersSequence && _shared->markers.Read(*_buffer)) {
+		_markersSequence = sequence;
+		_markers.clear();
+		const auto count = std::min<std::size_t>(_buffer->count, std::size(_buffer->markers));
+		for (std::size_t i = 0; i < count; ++i) {
+			const auto& marker = _buffer->markers[i];
+			_markers.push_back({ marker.x, marker.y, marker.kind, marker.discovered != 0, FromUtf8(marker.name) });
+		}
+	}
+	return _markers;
 }

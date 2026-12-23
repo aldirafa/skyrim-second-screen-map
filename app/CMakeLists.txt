@@ -15,6 +15,7 @@ add_executable(SecondScreenMapApp WIN32
 	src/main.cpp
 	src/GameLink.cpp
 	src/MapView.cpp
+	src/MarkerLayer.cpp
 	src/Monitors.cpp)
 
 target_include_directories(SecondScreenMapApp PRIVATE ${CMAKE_SOURCE_DIR}/shared)

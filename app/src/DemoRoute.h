@@ -5,6 +5,21 @@
 #include <cmath>
 #include <iterator>
 
+// Made-up markers for the demo.
+inline const std::vector<MapMarker>& DemoMarkers()
+{
+	static const std::vector<MapMarker> markers{
+		{ 20000, -7400, MarkerKind::City, true, L"City" },
+		{ 16725, -10500, MarkerKind::Place, true, L"Stables" },
+		{ 9000, 2000, MarkerKind::Fort, true, L"Fort" },
+		{ 26000, 3000, MarkerKind::Cave, false, L"Undiscovered cave" },
+		{ 4000, -14000, MarkerKind::Ruin, true, L"Ruin" },
+		{ 33000, -13000, MarkerKind::Town, true, L"Village" },
+		{ 90000, 40000, MarkerKind::QuestTarget, true, L"A quest far away" }
+	};
+	return markers;
+}
+
 // Used when the app is started without the game: a real walk from the Whiterun stables to
 // the city gate, taken from the plugin's log at one point per second.
 inline PlayerState DemoState(double a_seconds)

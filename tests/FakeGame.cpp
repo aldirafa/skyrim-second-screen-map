@@ -37,6 +37,26 @@ int wmain(int a_argc, wchar_t** a_argv)
 	}
 	MapApp::Publish(data);
 
+	static MarkerList list;
+	const auto        add = [&](float a_x, float a_y, MarkerKind a_kind, bool a_discovered, const char* a_name) {
+		auto& marker = list.markers[list.count++];
+		marker = { a_x, a_y, a_kind, a_discovered };
+		CopyText(marker.name, a_name);
+	};
+	if (scene != L"empty") {
+		add(21000, -7000, MarkerKind::City, true, "Whiterun");
+		add(21500, -7400, MarkerKind::Place, true, "HIDDEN: overlaps Whiterun");
+		add(10000, 3000, MarkerKind::Fort, true, "Fort");
+		add(30000, 6000, MarkerKind::Cave, false, "Cave, not discovered");
+		add(33000, -16000, MarkerKind::Ruin, true, "Ruin");
+		add(12000, -18000, MarkerKind::Town, true, "Town");
+		add(300000, 90000, MarkerKind::QuestTarget, true, "Quest far to the east");
+		add(-9000, -12000, MarkerKind::QuestTarget, true, "Quest nearby");
+		add(24000, -200000, MarkerKind::PlayerSet, true, "");
+		add(500000, 500000, MarkerKind::City, true, "HIDDEN: off the screen");
+	}
+	MapApp::Publish(list);
+
 	if (const auto error = MapApp::Launch(a_argv[1], extra)) {
 		std::printf("Launch failed: %lu\n", error);
 		return 3;

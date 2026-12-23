@@ -1,22 +1,13 @@
 #include "PlayerTracker.h"
 
 #include "MapApp.h"
+#include "MarkerTracker.h"
 #include "SharedState.h"
 
 namespace
 {
-	MapData current;
-
-	// Walled cities such as Whiterun are worldspaces of their own that borrow
-	// the map of a parent (Tamriel). Climb up to the one that owns the map.
-	const RE::TESWorldSpace* FindMapWorld(const RE::TESWorldSpace* a_world)
-	{
-		while (a_world->parentWorld &&
-			   a_world->parentUseFlags.any(RE::TESWorldSpace::ParentUseFlag::kUseMapData)) {
-			a_world = a_world->parentWorld;
-		}
-		return a_world;
-	}
+	MapData                  current;
+	const RE::TESWorldSpace* mapWorld = nullptr;  // the one current.mapWorld names
 
 	// Fills in what changed. Returns false if there is nothing useful to read.
 	bool ReadPlayer(const RE::PlayerCharacter& a_player, MapData& a_data)
@@ -41,7 +32,8 @@ namespace
 		a_data.x = position.x;
 		a_data.y = position.y;
 		a_data.heading = std::fmod(RE::rad_to_deg(a_player.GetAngleZ()) + 360.0f, 360.0f);
-		CopyText(a_data.mapWorld, FindMapWorld(world)->GetFormEditorID());
+		mapWorld = MarkerTracker::FindMapWorld(world);
+		CopyText(a_data.mapWorld, mapWorld->GetFormEditorID());
 		CopyText(a_data.place, world->GetName());
 		a_data.interior = 0;
 		return true;
@@ -55,6 +47,7 @@ namespace
 			return;
 		}
 		MapApp::Publish(current);
+		MarkerTracker::Update(a_player, mapWorld);
 
 		if (oldPlace != current.place || wasInterior != current.interior) {
 			SKSE::log::info("Now in \"{}\" ({}), map: \"{}\"", current.place,
@@ -88,5 +81,7 @@ void PlayerTracker::Install()
 void PlayerTracker::Reset()
 {
 	current = {};
+	mapWorld = nullptr;
+	MarkerTracker::Reset();
 	MapApp::Publish(current);
 }

@@ -1,5 +1,7 @@
 #include "MapView.h"
 
+#include "MarkerLayer.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -137,7 +139,7 @@ void MapView::FinishTerrain(ID2D1RenderTarget& a_target)
 	_note.clear();
 }
 
-void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, float a_uiScale)
+void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, const std::vector<MapMarker>& a_markers, float a_uiScale)
 {
 	if (a_player.mapWorld.empty()) {
 		// Main menu, or a save that starts indoors.
@@ -180,6 +182,8 @@ void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, flo
 		DrawGrid(a_target, *brush.Get(), center, scale);
 	}
 
+	DrawMarkers(a_target, *_dwrite.Get(), a_markers,
+		[&](float a_x, float a_y) { return ToScreen(a_x, a_y, center, scale, size); }, a_uiScale);
 	DrawPlayer(a_target, *brush.Get(), ToScreen(a_player.x, a_player.y, center, scale, size), a_player.heading, a_player.interior, a_uiScale);
 
 	auto label = a_player.interior ? a_player.place + L" (indoors)" :

@@ -4,6 +4,7 @@
 #include <string>
 
 struct MapData;
+struct MarkerList;
 
 // The plugin's end of the connection to the map app.
 // Functions that can fail return a Windows error code; 0 means success.
@@ -18,6 +19,7 @@ namespace MapApp
 	unsigned long Launch(const std::filesystem::path& a_exe, const std::wstring& a_extraArguments = {});
 
 	void Publish(const MapData& a_data);
+	void Publish(const MarkerList& a_markers);
 
 	// Skyrim's Data folder, and the app inside it.
 	std::filesystem::path DataFolder();

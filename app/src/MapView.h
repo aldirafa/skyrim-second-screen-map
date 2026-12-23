@@ -23,7 +23,7 @@ public:
 	~MapView();
 	MapView(std::filesystem::path a_mapsFolder, std::filesystem::path a_dataFolder, IWICImagingFactory* a_wic, IDWriteFactory* a_dwrite);
 
-	void Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, float a_uiScale);
+	void Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, const std::vector<MapMarker>& a_markers, float a_uiScale);
 
 	// Blocks until a map that is being put together is done. For snapshots.
 	void WaitForTerrain() const;

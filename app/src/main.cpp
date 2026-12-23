@@ -45,6 +45,11 @@ namespace
 		return a_app.game.IsOpen() ? a_app.game.Read() : DemoState(a_demoSeconds);
 	}
 
+	const std::vector<MapMarker>& CurrentMarkers(App& a_app)
+	{
+		return a_app.game.IsOpen() ? a_app.game.ReadMarkers() : DemoMarkers();
+	}
+
 	void Paint(App& a_app, HWND a_window)
 	{
 		RECT client{};
@@ -62,7 +67,7 @@ namespace
 
 		const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - a_app.start;
 		a_app.target->BeginDraw();
-		a_app.view->Draw(*a_app.target.Get(), CurrentState(a_app, elapsed.count()), GetDpiForWindow(a_window) / 96.0f);
+		a_app.view->Draw(*a_app.target.Get(), CurrentState(a_app, elapsed.count()), CurrentMarkers(a_app), GetDpiForWindow(a_window) / 96.0f);
 		if (a_app.target->EndDraw() == D2DERR_RECREATE_TARGET) {
 			a_app.view->ReleaseTargetResources();  // the graphics card was reset
 			a_app.target.Reset();
@@ -172,9 +177,9 @@ namespace
 
 		const auto state = CurrentState(a_app, 19.5);
 		target->BeginDraw();
-		a_app.view->Draw(*target.Get(), state, 1.0f);  // starts loading the map
+		a_app.view->Draw(*target.Get(), state, CurrentMarkers(a_app), 1.0f);  // starts loading the map
 		a_app.view->WaitForTerrain();
-		a_app.view->Draw(*target.Get(), state, 1.0f);
+		a_app.view->Draw(*target.Get(), state, CurrentMarkers(a_app), 1.0f);
 		hr = target->EndDraw();
 		a_app.view->ReleaseTargetResources();
 

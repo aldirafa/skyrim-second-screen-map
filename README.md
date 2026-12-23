@@ -10,7 +10,8 @@ Target: Skyrim Anniversary Edition 1.6.1179 (GOG), SKSE64 2.2.6.
 - [x] Tahap 2: baca posisi, arah, dan worldspace player
 - [x] Tahap 3: aplikasi map di monitor kedua
 - [x] Tahap 4: sambungkan lewat shared memory
-- [ ] Tahap 5: kalibrasi, interior, Solstheim
+- [ ] Tahap 5: kalibrasi, interior, Solstheim (tinggal tes Solstheim)
+- [ ] Tahap 6: marker lokasi, quest, dan marker buatan pemain
 
 ## Build
 

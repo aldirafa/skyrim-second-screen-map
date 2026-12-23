@@ -8,6 +8,7 @@ add_commonlibsse_plugin(SecondScreenMap
 	SOURCES
 		src/main.cpp
 		src/MapApp.cpp
+		src/MarkerTracker.cpp
 		src/PlayerTracker.cpp)
 
 target_precompile_headers(SecondScreenMap PRIVATE src/pch.h)
