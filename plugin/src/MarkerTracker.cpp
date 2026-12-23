@@ -7,6 +7,7 @@ namespace
 {
 	const RE::TESWorldSpace*         scannedWorld = nullptr;
 	std::vector<RE::ObjectRefHandle> locations;  // every map marker in scannedWorld, known or not
+	std::set<RE::RefHandle>          knownHandles;  // the same ones, to find out quickly if one is new
 	MarkerList                       published;
 
 	std::chrono::steady_clock::time_point nextUpdate;
@@ -66,45 +67,57 @@ namespace
 		}
 	}
 
-	// The slow part, so it runs only when the map changes. Persistent objects are
-	// spread over several lists, depending on which cells are loaded right now.
-	void FindLocations(const RE::PlayerCharacter& a_player, const RE::TESWorldSpace& a_world)
+	bool IsOnMap(const RE::TESObjectREFR* a_ref, const RE::TESWorldSpace& a_mapWorld)
 	{
-		std::set<RE::RefHandle> seen;
-		locations.clear();
-		const auto consider = [&](RE::TESObjectREFR* a_ref) {
-			if (a_ref && a_ref->extraList.HasType<RE::ExtraMapMarker>()) {
-				const auto handle = a_ref->CreateRefHandle();
-				if (handle && seen.insert(handle.native_handle()).second) {
-					locations.push_back(handle);
-				}
-			}
-		};
+		const auto* world = a_ref ? a_ref->GetWorldspace() : nullptr;
+		return world && MarkerTracker::FindMapWorld(world) == &a_mapWorld;
+	}
 
-		if (a_world.persistentCell) {
-			// Copy first: consider() must not run while the cell is locked.
-			std::vector<RE::NiPointer<RE::TESObjectREFR>> refs;
-			a_world.persistentCell->ForEachReference([&](RE::TESObjectREFR* a_ref) {
-				refs.emplace_back(a_ref);
-				return RE::BSContainer::ForEachResult::kContinue;
-			});
-			for (const auto& ref : refs) {
-				consider(ref.get());
+	void AddIfLocation(RE::TESObjectREFR* a_ref)
+	{
+		if (a_ref && a_ref->extraList.HasType<RE::ExtraMapMarker>()) {
+			const auto handle = a_ref->CreateRefHandle();
+			if (handle && knownHandles.insert(handle.native_handle()).second) {
+				locations.push_back(handle);
 			}
 		}
-		for (const auto& [cell, refs] : a_world.fixedPersistentRefMap) {
-			for (const auto& ref : refs) {
-				consider(ref.get());
-			}
+	}
+
+	// Looks through every object that is always loaded, so it runs only when the map changes.
+	//
+	// Do not use TESWorldSpace::fixedPersistentRefMap here: CommonLibSSE-NG 22.3.0
+	// declares its values as arrays, but they are pointers to arrays. Reading it
+	// crashes the game.
+	void FindLocations(const RE::TESWorldSpace& a_world)
+	{
+		if (!a_world.persistentCell) {
+			return;
 		}
+		// Copy first: nothing else should happen while the cell is locked.
+		std::vector<RE::NiPointer<RE::TESObjectREFR>> refs;
+		a_world.persistentCell->ForEachReference([&](RE::TESObjectREFR* a_ref) {
+			refs.emplace_back(a_ref);
+			return RE::BSContainer::ForEachResult::kContinue;
+		});
+		for (const auto& ref : refs) {
+			AddIfLocation(ref.get());
+		}
+	}
+
+	// The game's own list for its compass and map. It has the markers near the
+	// player, which are not in the persistent cell while their own cell is loaded.
+	// The game can fill it later than we first look, so this runs every time.
+	void FindCurrentLocations(const RE::PlayerCharacter& a_player, const RE::TESWorldSpace& a_world)
+	{
 		for (const auto& handle : a_player.GetPlayerRuntimeData().currentMapMarkers) {
+			if (!handle || knownHandles.contains(handle.native_handle())) {
+				continue;
+			}
 			const auto ref = handle.get();
-			const auto* world = ref ? ref->GetWorldspace() : nullptr;
-			if (world && MarkerTracker::FindMapWorld(world) == &a_world) {
-				consider(ref.get());
+			if (IsOnMap(ref.get(), a_world)) {
+				AddIfLocation(ref.get());
 			}
 		}
-		SKSE::log::info("Found {} map markers in {}.", locations.size(), a_world.GetFormEditorID());
 	}
 
 	void AddLocations(MarkerList& a_list)
@@ -122,12 +135,6 @@ namespace
 					marker->flags.any(Flag::kCanTravelTo), marker->locationName.GetFullName());
 			}
 		}
-	}
-
-	bool IsOnMap(const RE::TESObjectREFR* a_ref, const RE::TESWorldSpace& a_mapWorld)
-	{
-		const auto* world = a_ref ? a_ref->GetWorldspace() : nullptr;
-		return world && MarkerTracker::FindMapWorld(world) == &a_mapWorld;
 	}
 
 	std::optional<RE::NiPoint3> FindOnMap(RE::TESQuestTarget& a_target, const RE::TESQuest& a_quest, const RE::TESWorldSpace& a_mapWorld)
@@ -205,10 +212,20 @@ void MarkerTracker::Update(const RE::PlayerCharacter& a_player, const RE::TESWor
 	}
 	nextUpdate = now + 1s;
 
-	if (a_mapWorld != scannedWorld) {
+	// The log is written line by line, so after a crash it shows how far we got.
+	const bool newWorld = a_mapWorld != scannedWorld;
+	if (newWorld) {
+		SKSE::log::info("Looking for map markers in {}.", a_mapWorld->GetFormEditorID());
 		scannedWorld = a_mapWorld;
 		lastTargetPosition.clear();
-		FindLocations(a_player, *a_mapWorld);
+		locations.clear();
+		knownHandles.clear();
+		FindLocations(*a_mapWorld);
+		SKSE::log::info("Found {} in the persistent cell.", locations.size());
+	}
+	FindCurrentLocations(a_player, *a_mapWorld);
+	if (newWorld) {
+		SKSE::log::info("Found {} map markers in total. Reading quest targets.", locations.size());
 	}
 
 	static MarkerList list;  // too large for the stack
@@ -219,6 +236,9 @@ void MarkerTracker::Update(const RE::PlayerCharacter& a_player, const RE::TESWor
 		Add(list, marker->GetPosition(), MarkerKind::PlayerSet, true, "");
 	}
 	AddLocations(list);
+	if (newWorld) {
+		SKSE::log::info("Showing {} markers.", list.count);
+	}
 
 	if (std::memcmp(&list, &published, sizeof(list)) != 0) {
 		published = list;
@@ -230,6 +250,7 @@ void MarkerTracker::Reset()
 {
 	scannedWorld = nullptr;
 	locations.clear();
+	knownHandles.clear();
 	lastTargetPosition.clear();
 	published = {};
 	MapApp::Publish(published);
