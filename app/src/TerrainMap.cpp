@@ -145,13 +145,72 @@ namespace
 		return tiles;
 	}
 
+	// True for tiles without any land: the game fills those with a single color.
+	bool IsEmpty(const TileSource& a_tile)
+	{
+		try {
+			const auto image = DecodeDds(a_tile.Read(), 64);
+			for (int channel = 0; channel < 3; ++channel) {
+				int low = 255, high = 0;
+				for (std::size_t i = channel; i < image.bgra.size(); i += 4) {
+					low = std::min<int>(low, image.bgra[i]);
+					high = std::max<int>(high, image.bgra[i]);
+				}
+				if (high - low > 8) {
+					return false;
+				}
+			}
+			return true;
+		} catch (const std::exception&) {
+			return false;  // the reason is reported while painting
+		}
+	}
+
+	// Worldspaces are surrounded by a wide band of nothing. Leaving that out
+	// makes room for a sharper picture. Moves each edge inwards until it meets land.
+	void CropEmptyEdges(TerrainMap& a_map, const Tiles& a_tiles, int a_level)
+	{
+		std::map<TileKey, bool> known;  // corners belong to two edges
+		const auto              edgeIsEmpty = [&](int a_west, int a_east, int a_south, int a_north) {
+			for (auto tile = a_tiles.begin(); tile != a_tiles.end() && tile->first.level == a_level; ++tile) {
+				const auto& key = tile->first;
+				if (key.x < a_west || key.x >= a_east || key.y < a_south || key.y >= a_north) {
+					continue;
+				}
+				const auto [entry, isNew] = known.try_emplace(key, false);
+				if (isNew) {
+					entry->second = IsEmpty(tile->second);
+				}
+				if (!entry->second) {
+					return false;
+				}
+			}
+			return true;
+		};
+
+		const auto full = std::tuple(a_map.west, a_map.east, a_map.south, a_map.north);
+		int &west = a_map.west, &east = a_map.east, &south = a_map.south, &north = a_map.north;
+		while (west < east && edgeIsEmpty(west, west + a_level, south, north)) west += a_level;
+		while (west < east && edgeIsEmpty(east - a_level, east, south, north)) east -= a_level;
+		while (south < north && edgeIsEmpty(west, east, south, south + a_level)) south += a_level;
+		while (south < north && edgeIsEmpty(west, east, north - a_level, north)) north -= a_level;
+		if (west >= east || south >= north) {
+			std::tie(a_map.west, a_map.east, a_map.south, a_map.north) = full;  // nothing but empty tiles
+		}
+	}
+
 	// Copies a tile into the picture, resized to a_side x a_side pixels.
+	// Pixels that already have a color (alpha is not 0) are kept.
 	void Paint(TerrainMap& a_map, const DdsImage& a_tile, int a_left, int a_top, int a_side)
 	{
 		for (int y = std::max(0, -a_top); y < std::min(a_side, a_map.height - a_top); ++y) {
 			const int fromY = static_cast<int>(std::int64_t{ y } * a_tile.height / a_side);
 			const int toY = std::max(fromY + 1, static_cast<int>(std::int64_t{ y + 1 } * a_tile.height / a_side));
 			for (int x = std::max(0, -a_left); x < std::min(a_side, a_map.width - a_left); ++x) {
+				auto* to = a_map.bgra.data() + (std::size_t(a_top + y) * a_map.width + a_left + x) * 4;
+				if (to[3] != 0) {
+					continue;
+				}
 				const int fromX = static_cast<int>(std::int64_t{ x } * a_tile.width / a_side);
 				const int toX = std::max(fromX + 1, static_cast<int>(std::int64_t{ x + 1 } * a_tile.width / a_side));
 
@@ -166,12 +225,25 @@ namespace
 					}
 				}
 				const auto count = static_cast<unsigned>((toY - fromY) * (toX - fromX));
-				auto*      to = a_map.bgra.data() + (std::size_t(a_top + y) * a_map.width + a_left + x) * 4;
 				to[0] = static_cast<std::uint8_t>(sum[0] / count);
 				to[1] = static_cast<std::uint8_t>(sum[1] / count);
 				to[2] = static_cast<std::uint8_t>(sum[2] / count);
+				to[3] = 255;
 			}
 		}
+	}
+
+	// True if every cell in this part of the picture has been painted.
+	bool IsPainted(const TerrainMap& a_map, int a_left, int a_top, int a_side, int a_pixelsPerCell)
+	{
+		for (int y = std::max(0, a_top); y < std::min(a_top + a_side, a_map.height); y += a_pixelsPerCell) {
+			for (int x = std::max(0, a_left); x < std::min(a_left + a_side, a_map.width); x += a_pixelsPerCell) {
+				if (a_map.bgra[(std::size_t(y) * a_map.width + x) * 4 + 3] == 0) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	void Build(TerrainMap& a_map, const std::filesystem::path& a_data, const std::string& a_world, std::stop_token a_stop)
@@ -212,11 +284,10 @@ namespace
 			a_map.report += "level " + std::to_string(level) + ": " + std::to_string(count) + " tiles\n";
 		}
 
+		CropEmptyEdges(a_map, tiles, finest);
+
 		const int longestSide = std::max(a_map.east - a_map.west, a_map.north - a_map.south);
-		pixelsPerCell = std::max(pixelsPerCell, 1);
-		while (pixelsPerCell > 1 && longestSide * pixelsPerCell > kMaxPictureSide) {
-			pixelsPerCell /= 2;
-		}
+		pixelsPerCell = std::max(1, std::min(pixelsPerCell, kMaxPictureSide / longestSide));
 		if (longestSide * pixelsPerCell > kMaxPictureSide) {
 			a_map.error = a_world + " is too large";
 			return;
@@ -224,27 +295,32 @@ namespace
 		a_map.width = (a_map.east - a_map.west) * pixelsPerCell;
 		a_map.height = (a_map.north - a_map.south) * pixelsPerCell;
 		a_map.bgra.assign(std::size_t(a_map.width) * a_map.height * 4, 0);
-		for (std::size_t i = 3; i < a_map.bgra.size(); i += 4) {
-			a_map.bgra[i] = 255;
-		}
 
-		// Coarse tiles first; detailed ones then cover them wherever they exist.
+		// Detailed tiles first. Coarse ones only fill what is still missing, so
+		// most of them do not have to be read at all.
 		std::map<std::string, int> formats, failures;
 		int                        painted = 0;
-		for (auto tile = tiles.rbegin(); tile != tiles.rend(); ++tile) {
+		for (const auto& [key, source] : tiles) {
 			if (a_stop.stop_requested()) {
 				return;
 			}
-			const auto& [key, source] = *tile;
+			const int side = key.level * pixelsPerCell;
+			const int left = (key.x - a_map.west) * pixelsPerCell;
+			const int top = (a_map.north - key.y - key.level) * pixelsPerCell;
+			if (IsPainted(a_map, left, top, side, pixelsPerCell)) {
+				continue;  // also true for tiles outside the picture
+			}
 			try {
-				const int  side = key.level * pixelsPerCell;
 				const auto image = DecodeDds(source.Read(), side);
-				Paint(a_map, image, (key.x - a_map.west) * pixelsPerCell, (a_map.north - key.y - key.level) * pixelsPerCell, side);
+				Paint(a_map, image, left, top, side);
 				++formats["level " + std::to_string(key.level) + " " + image.format];
 				++painted;
 			} catch (const std::exception& error) {
 				++failures[error.what()];
 			}
+		}
+		for (std::size_t i = 3; i < a_map.bgra.size(); i += 4) {
+			a_map.bgra[i] = 255;
 		}
 		for (const auto& [format, count] : formats) {
 			a_map.report += "decoded " + std::to_string(count) + " x " + format + "\n";

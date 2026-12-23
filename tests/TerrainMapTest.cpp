@@ -21,7 +21,8 @@ namespace
 	constexpr unsigned kRed = 0xF800, kGreen = 0x07E0, kBlue = 0x001F, kWhite = 0xFFFF;  // RGB 5:6:5
 
 	// A BC1 texture. Its northern half has one color, its southern half another.
-	Bytes Dds(int a_side, unsigned a_north, unsigned a_south)
+	// Land has a black corner, because tiles of a single color count as empty.
+	Bytes Dds(int a_side, unsigned a_north, unsigned a_south, bool a_land = true)
 	{
 		Bytes file("DDS ");
 		U32(file, 124); U32(file, 0x21007); U32(file, a_side); U32(file, a_side); U32(file, 0); U32(file, 0);
@@ -35,7 +36,7 @@ namespace
 		file.append(16, '\0');
 		for (int mip = 0, side = a_side; mip < mips; ++mip, side /= 2) {
 			for (int block = 0; block < (side / 4) * (side / 4); ++block) {
-				const auto color = block < (side / 4) * (side / 4) / 2 ? a_north : a_south;
+				const auto color = block == 0 && a_land ? 0 : block < (side / 4) * (side / 4) / 2 ? a_north : a_south;
 				U16(file, color); U16(file, color); U32(file, 0);
 			}
 		}
@@ -122,6 +123,12 @@ int main(int a_argc, char** a_argv)
 			{ "tamriel.4.8.-4.dds", Dds(256, kBlue, kBlue) },
 			{ "tamriel.4.4.0.dds", Dds(256, kGreen, kGreen) },
 			{ "tamriel.4.0.-4.dds", Dds(512, kWhite, kWhite) },
+			{ "tamriel.4.12.-4.dds", Dds(256, kGreen, kGreen, false) },
+			{ "tamriel.4.16.-4.dds", Dds(256, kGreen, kGreen, false) },
+			{ "tamriel.4.4.4.dds", Dds(256, kGreen, kGreen, false) },
+			{ "tamriel.4.4.-8.dds", Dds(256, kGreen, kGreen, false) },
+			{ "tamriel.4.-4.0.dds", Dds(256, kGreen, kGreen, false) },
+			{ "tamriel.8.0.-8.dds", Dds(256, kGreen, kGreen) },
 			{ "tamriel.8.8.0.dds", Dds(256, kRed, kRed) },
 			{ "tamriel.4.4.-4_n.dds", Dds(64, kWhite, kWhite) } } },
 		{ "textures\\zzz", { { "c.dds", "z" } } } }, "tamriel.4.8.-4.dds"));
@@ -135,7 +142,7 @@ int main(int a_argc, char** a_argv)
 	if (!map.error.empty()) {
 		return 1;
 	}
-	Check(map.west == 0 && map.east == 12 && map.south == -4 && map.north == 4, "covers the right cells");
+	Check(map.west == 0 && map.east == 12 && map.south == -4 && map.north == 4, "covers the land and leaves out empty edges");
 	Check(map.width == 12 * 64 && map.height == 8 * 64, "has the right size");
 	Check(At(map, 5.5, -0.5) == "100", "north half of a tile is up");
 	Check(At(map, 5.5, -3.5) == "010", "south half of a tile is down");
@@ -144,6 +151,7 @@ int main(int a_argc, char** a_argv)
 	Check(At(map, 5.5, 2.5) == "001", "a loose file beats archives");
 	Check(At(map, 9.5, 2.5) == "100", "a coarse tile fills a gap");
 	Check(At(map, 1.5, 2.5) == "000", "unknown land stays black");
+	Check(map.report.find("level 8 256x256") != std::string::npos && map.report.find("decoded 2 x level 8") == std::string::npos, "covered coarse tiles are not read");
 	Check(map.report.find("broken.bsa: skipped") != std::string::npos, "a broken archive is skipped");
 	Check(!BuildTerrainMap(data, "Nowhere").error.empty(), "unknown world gives an error");
 	return failures == 0 ? 0 : 1;
