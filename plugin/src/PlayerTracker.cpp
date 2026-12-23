@@ -1,18 +1,11 @@
 #include "PlayerTracker.h"
 
+#include "MapApp.h"
+#include "SharedState.h"
+
 namespace
 {
-	struct PlayerState
-	{
-		float       x{};           // east  (+) / west  (-), in game units
-		float       y{};           // north (+) / south (-)
-		float       heading{};     // degrees clockwise: 0 = north, 90 = east
-		bool        interior{};
-		std::string place;         // worldspace editor ID, or the cell name indoors
-		std::string mapWorld;      // worldspace whose map applies here; empty indoors
-
-		bool operator==(const PlayerState&) const = default;
-	};
+	MapData current;
 
 	// Walled cities such as Whiterun are worldspaces of their own that borrow
 	// the map of a parent (Tamriel). Climb up to the one that owns the map.
@@ -25,55 +18,47 @@ namespace
 		return a_world;
 	}
 
-	std::optional<PlayerState> ReadState(const RE::PlayerCharacter& a_player)
+	// Fills in what changed. Returns false if there is nothing useful to read.
+	bool ReadPlayer(const RE::PlayerCharacter& a_player, MapData& a_data)
 	{
 		const auto* cell = a_player.GetParentCell();
 		if (!cell) {
-			return std::nullopt;  // between cells, e.g. during a loading screen
+			return false;  // between cells, e.g. during a loading screen
 		}
 
-		const auto  position = a_player.GetPosition();
-		PlayerState state;
-		state.x = position.x;
-		state.y = position.y;
-		state.heading = std::fmod(RE::rad_to_deg(a_player.GetAngleZ()) + 360.0f, 360.0f);
-		state.interior = cell->IsInteriorCell();
-
-		if (state.interior) {
-			state.place = cell->GetName();
-		} else if (const auto* world = a_player.GetWorldspace()) {
-			state.place = world->GetFormEditorID();
-			state.mapWorld = FindMapWorld(world)->GetFormEditorID();
-		} else {
-			return std::nullopt;
+		if (cell->IsInteriorCell()) {
+			// Leave the position alone: the map keeps showing the way in.
+			CopyText(a_data.place, cell->GetName());
+			a_data.interior = 1;
+			return true;
 		}
-		return state;
+
+		const auto* world = a_player.GetWorldspace();
+		if (!world) {
+			return false;
+		}
+		const auto position = a_player.GetPosition();
+		a_data.x = position.x;
+		a_data.y = position.y;
+		a_data.heading = std::fmod(RE::rad_to_deg(a_player.GetAngleZ()) + 360.0f, 360.0f);
+		CopyText(a_data.mapWorld, FindMapWorld(world)->GetFormEditorID());
+		CopyText(a_data.place, world->GetName());
+		a_data.interior = 0;
+		return true;
 	}
 
-	// Logs at most once per second, and only when something changed.
-	void LogState(const RE::PlayerCharacter& a_player)
+	void Track(const RE::PlayerCharacter& a_player)
 	{
-		static std::chrono::steady_clock::time_point nextLog;
-		static std::optional<PlayerState>            lastState;
-
-		const auto now = std::chrono::steady_clock::now();
-		if (now < nextLog) {
+		const std::string oldPlace = current.place;
+		const auto        wasInterior = current.interior;
+		if (!ReadPlayer(a_player, current)) {
 			return;
 		}
-		nextLog = now + 1s;
+		MapApp::Publish(current);
 
-		const auto state = ReadState(a_player);
-		if (!state || state == lastState) {
-			return;
-		}
-		lastState = state;
-
-		if (state->interior) {
-			SKSE::log::info("Interior \"{}\"  x={:.0f} y={:.0f} heading={:.0f}",
-				state->place, state->x, state->y, state->heading);
-		} else {
-			SKSE::log::info("Exterior {} (map: {})  x={:.0f} y={:.0f} heading={:.0f}",
-				state->place, state->mapWorld, state->x, state->y, state->heading);
+		if (oldPlace != current.place || wasInterior != current.interior) {
+			SKSE::log::info("Now in \"{}\" ({}), map: \"{}\"", current.place,
+				current.interior ? "interior" : "exterior", current.mapWorld);
 		}
 	}
 
@@ -85,7 +70,7 @@ namespace
 		static void Thunk(RE::PlayerCharacter* a_this, float a_delta)
 		{
 			original(a_this, a_delta);
-			LogState(*a_this);
+			Track(*a_this);
 		}
 
 		static inline REL::Relocation<decltype(Thunk)> original;
@@ -98,4 +83,10 @@ void PlayerTracker::Install()
 	REL::Relocation<std::uintptr_t> vtable{ RE::VTABLE_PlayerCharacter[0] };
 	UpdateHook::original = vtable.write_vfunc(UpdateHook::index, UpdateHook::Thunk);
 	SKSE::log::info("Player tracking is on.");
+}
+
+void PlayerTracker::Reset()
+{
+	current = {};
+	MapApp::Publish(current);
 }

@@ -5,7 +5,7 @@
 #include <cmath>
 #include <iterator>
 
-// Stand-in for the game until stage 4: a real walk from the Whiterun stables to
+// Used when the app is started without the game: a real walk from the Whiterun stables to
 // the city gate, taken from the plugin's log at one point per second.
 inline PlayerState DemoState(double a_seconds)
 {
@@ -33,5 +33,5 @@ inline PlayerState DemoState(double a_seconds)
 
 	// Turn the short way round: from 350 to 6 degrees is +16, not -344.
 	const float turn = std::remainder(b.heading - a.heading, 360.0f);
-	return { std::lerp(a.x, b.x, f), std::lerp(a.y, b.y, f), a.heading + turn * f, L"Tamriel (demo)", L"Tamriel" };
+	return { std::lerp(a.x, b.x, f), std::lerp(a.y, b.y, f), a.heading + turn * f, L"Skyrim (demo)", L"Tamriel", false };
 }

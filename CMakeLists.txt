@@ -14,3 +14,4 @@ add_subdirectory(extern/CommonLibSSE-NG EXCLUDE_FROM_ALL)
 
 add_subdirectory(plugin)
 add_subdirectory(app)
+add_subdirectory(tests)

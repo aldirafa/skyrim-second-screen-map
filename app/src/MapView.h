@@ -32,7 +32,7 @@ private:
 
 	void LoadWorld(ID2D1RenderTarget& a_target, const std::wstring& a_world);
 	void DrawGrid(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, D2D1_POINT_2F a_center, float a_scale);
-	void DrawPlayer(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, D2D1_POINT_2F a_at, float a_heading, float a_uiScale);
+	void DrawPlayer(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, D2D1_POINT_2F a_at, float a_heading, bool a_dimmed, float a_uiScale);
 	void DrawLabel(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, const std::wstring& a_text, float a_uiScale);
 
 	std::filesystem::path                      _mapsFolder;

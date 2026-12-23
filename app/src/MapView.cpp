@@ -76,6 +76,17 @@ void MapView::LoadWorld(ID2D1RenderTarget& a_target, const std::wstring& a_world
 
 void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, float a_uiScale)
 {
+	if (a_player.mapWorld.empty()) {
+		// Main menu, or a save that starts indoors.
+		a_target.SetTransform(D2D1::Matrix3x2F::Identity());
+		a_target.Clear(D2D1::ColorF(0x14171A));
+		ComPtr<ID2D1SolidColorBrush> textBrush;
+		if (SUCCEEDED(a_target.CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::White), &textBrush))) {
+			DrawLabel(a_target, *textBrush.Get(), a_player.place.empty() ? L"Waiting for a game to load" : a_player.place + L"   |   go outside to show the map", a_uiScale);
+		}
+		return;
+	}
+
 	if (!_worldLoaded || _world != a_player.mapWorld) {
 		LoadWorld(a_target, a_player.mapWorld);
 	}
@@ -105,9 +116,10 @@ void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, flo
 		DrawGrid(a_target, *brush.Get(), center, scale);
 	}
 
-	DrawPlayer(a_target, *brush.Get(), ToScreen(a_player.x, a_player.y, center, scale, size), a_player.heading, a_uiScale);
+	DrawPlayer(a_target, *brush.Get(), ToScreen(a_player.x, a_player.y, center, scale, size), a_player.heading, a_player.interior, a_uiScale);
 
-	auto label = std::format(L"{}   x {:.0f}  y {:.0f}", a_player.place, a_player.x, a_player.y);
+	auto label = a_player.interior ? a_player.place + L" (indoors)" :
+	                                 std::format(L"{}   x {:.0f}  y {:.0f}", a_player.place, a_player.x, a_player.y);
 	if (!_note.empty()) {
 		label += L"   |   " + _note;
 	}
@@ -139,7 +151,7 @@ void MapView::DrawGrid(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brus
 	}
 }
 
-void MapView::DrawPlayer(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, D2D1_POINT_2F a_at, float a_heading, float a_uiScale)
+void MapView::DrawPlayer(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_brush, D2D1_POINT_2F a_at, float a_heading, bool a_dimmed, float a_uiScale)
 {
 	ComPtr<ID2D1Factory>      factory;
 	ComPtr<ID2D1PathGeometry> arrow;
@@ -162,7 +174,7 @@ void MapView::DrawPlayer(ID2D1RenderTarget& a_target, ID2D1SolidColorBrush& a_br
 		D2D1::Matrix3x2F::Scale(a_uiScale, a_uiScale) *
 		D2D1::Matrix3x2F::Rotation(a_heading) *
 		D2D1::Matrix3x2F::Translation(a_at.x, a_at.y));
-	a_brush.SetColor(D2D1::ColorF(0xF2C14E));
+	a_brush.SetColor(D2D1::ColorF(a_dimmed ? 0x8C97A0 : 0xF2C14E));
 	a_target.FillGeometry(arrow.Get(), &a_brush);
 	a_brush.SetColor(D2D1::ColorF(0x14171A));
 	a_target.DrawGeometry(arrow.Get(), &a_brush, 2.0f);

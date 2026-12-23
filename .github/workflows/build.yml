@@ -59,6 +59,21 @@ jobs:
           if (-not $p.CloseMainWindow() -or -not $p.WaitForExit(5000)) { throw "Window did not close" }
           "Exit code: $($p.ExitCode)"
 
+          # Live data, sent by the plugin's own connection code.
+          $full = (Resolve-Path $exe).Path
+          foreach ($scene in "empty", "outdoors", "indoors") {
+            ./build/release/tests/FakeGame.exe $full $scene 4 --snapshot "live-$scene.png"
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path "live-$scene.png")) { throw "FakeGame $scene failed" }
+          }
+          # The window must stay open during the game, and close when it ends.
+          $game = Start-Process ./build/release/tests/FakeGame.exe $full, "outdoors", "5", "--window" -PassThru
+          Start-Sleep 3
+          if (-not (Get-Process SecondScreenMapApp -ErrorAction SilentlyContinue)) { throw "App is not running" }
+          $game.WaitForExit()
+          Start-Sleep 2
+          if (Get-Process SecondScreenMapApp -ErrorAction SilentlyContinue) { throw "App outlived the game" }
+          "App followed the game."
+
       - uses: actions/upload-artifact@v4
         with:
           name: snapshots

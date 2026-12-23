@@ -1,4 +1,5 @@
 #include "DemoRoute.h"
+#include "GameLink.h"
 #include "MapView.h"
 #include "Monitors.h"
 
@@ -23,6 +24,7 @@ namespace
 		ComPtr<IDWriteFactory>        dwrite;
 		ComPtr<ID2D1HwndRenderTarget> target;
 		std::unique_ptr<MapView>      view;
+		GameLink                      game;  // not open: play the demo route
 		bool                          windowed{};
 		std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 	};
@@ -32,6 +34,11 @@ namespace
 	{
 		return D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
 			D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f, 96.0f);
+	}
+
+	PlayerState CurrentState(App& a_app, double a_demoSeconds)
+	{
+		return a_app.game.IsOpen() ? a_app.game.Read() : DemoState(a_demoSeconds);
 	}
 
 	void Paint(App& a_app, HWND a_window)
@@ -51,7 +58,7 @@ namespace
 
 		const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - a_app.start;
 		a_app.target->BeginDraw();
-		a_app.view->Draw(*a_app.target.Get(), DemoState(elapsed.count()), GetDpiForWindow(a_window) / 96.0f);
+		a_app.view->Draw(*a_app.target.Get(), CurrentState(a_app, elapsed.count()), GetDpiForWindow(a_window) / 96.0f);
 		if (a_app.target->EndDraw() == D2DERR_RECREATE_TARGET) {
 			a_app.view->ReleaseTargetResources();  // the graphics card was reset
 			a_app.target.Reset();
@@ -71,6 +78,10 @@ namespace
 
 		switch (a_message) {
 		case WM_TIMER:
+			if (app->game.GameHasExited()) {
+				DestroyWindow(a_window);
+				return 0;
+			}
 			InvalidateRect(a_window, nullptr, FALSE);
 			return 0;
 		case WM_PAINT:
@@ -121,7 +132,7 @@ namespace
 		if (FAILED(hr)) return hr;
 
 		target->BeginDraw();
-		a_app.view->Draw(*target.Get(), DemoState(19.5), 1.0f);
+		a_app.view->Draw(*target.Get(), CurrentState(a_app, 19.5), 1.0f);
 		hr = target->EndDraw();
 		a_app.view->ReleaseTargetResources();
 
@@ -165,6 +176,9 @@ namespace
 		if (!a_app.windowed) {
 			const auto monitor = FindSecondMonitor();
 			if (!monitor) {
+				if (a_app.game.IsOpen()) {
+					return 2;  // do not interrupt the game with a message
+				}
 				MessageBoxW(nullptr, L"No second monitor found.\n\nTo test on one monitor, start with --window.", kTitle, MB_ICONINFORMATION);
 				return 2;
 			}
@@ -209,15 +223,23 @@ int WINAPI wWinMain(_In_ HINSTANCE a_instance, _In_opt_ HINSTANCE, _In_ PWSTR, _
 	{
 		App            app;  // must be gone before CoUninitialize
 		const wchar_t* snapshot = nullptr;
+		DWORD          gameProcessId = 0;
 		for (int i = 1; i < __argc; ++i) {
 			const std::wstring_view arg = __wargv[i];
 			if (arg == L"--window") {
 				app.windowed = true;
 			} else if (arg == L"--snapshot" && i + 1 < __argc) {
 				snapshot = __wargv[++i];
+			} else if (arg == L"--game" && i + 1 < __argc) {
+				gameProcessId = wcstoul(__wargv[++i], nullptr, 10);
 			}
 		}
-		result = Run(a_instance, app, snapshot);
+		// Started by the plugin but unable to reach it: quit rather than show the demo.
+		if (gameProcessId != 0 && !app.game.Open(gameProcessId)) {
+			result = 3;
+		} else {
+			result = Run(a_instance, app, snapshot);
+		}
 	}
 	CoUninitialize();
 	return result;
