@@ -6,7 +6,7 @@ Target: Skyrim Anniversary Edition 1.6.1179 (GOG), SKSE64 2.2.6.
 
 ## Status
 
-- [ ] Tahap 1: plugin SKSE minimal
+- [x] Tahap 1: plugin SKSE minimal
 - [ ] Tahap 2: baca posisi, arah, dan worldspace player
 - [ ] Tahap 3: aplikasi map di monitor kedua
 - [ ] Tahap 4: sambungkan lewat shared memory
