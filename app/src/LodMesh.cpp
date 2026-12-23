@@ -14,7 +14,7 @@
 
 namespace
 {
-	constexpr float kSquareSize = 4096.0f;
+	constexpr float kCellSize = 4096.0f;  // game units
 
 	class Reader
 	{
@@ -212,12 +212,12 @@ namespace
 	// The highest surface above every pixel, or "nothing" where there is none.
 	constexpr float kNothing = std::numeric_limits<float>::lowest();
 
-	std::vector<float> Heights(const std::vector<LodMesh::Point>& a_triangles, int a_width, int a_height)
+	std::vector<float> Heights(const std::vector<LodMesh::Point>& a_triangles, float a_side, int a_width, int a_height)
 	{
 		std::vector<float> result(std::size_t(a_width) * a_height, kNothing);
 		const auto         toImage = [&](const LodMesh::Point& a_point) {
 			// North is up, but rows count downwards. Pixels are sampled in their middle.
-			return LodMesh::Point{ a_point.x / kSquareSize * a_width - 0.5f, (1 - a_point.y / kSquareSize) * a_height - 0.5f, a_point.z };
+			return LodMesh::Point{ a_point.x / a_side * a_width - 0.5f, (1 - a_point.y / a_side) * a_height - 0.5f, a_point.z };
 		};
 		for (std::size_t i = 0; i + 2 < a_triangles.size(); i += 3) {
 			const auto  a = toImage(a_triangles[i]), b = toImage(a_triangles[i + 1]), c = toImage(a_triangles[i + 2]);
@@ -274,17 +274,26 @@ int DrawWater(DdsImage& a_image, const LodMesh& a_mesh, int a_level)
 	if (a_mesh.water.empty()) {
 		return 0;
 	}
-	const auto land = Heights(a_mesh.land, a_image.width, a_image.height);
-	const auto water = Heights(a_mesh.water, a_image.width, a_image.height);
+	// Vertices run from 0 to 4096 whatever the level. Normally the shapes then have
+	// the level as their scale, which was applied while reading.
+	float extent = 0;
+	for (const auto& point : a_mesh.land) {
+		extent = std::max({ extent, point.x, point.y });
+	}
+	const float side = extent > kCellSize * 1.01f ? kCellSize * float(a_level) : kCellSize;
+	const float toGameUnits = kCellSize * float(a_level) / side;
+
+	const auto land = Heights(a_mesh.land, side, a_image.width, a_image.height);
+	const auto water = Heights(a_mesh.water, side, a_image.width, a_image.height);
 
 	constexpr float shallow[]{ 0x8C, 0x74, 0x4A }, deep[]{ 0x5E, 0x43, 0x24 };  // blue, green, red
-	constexpr float kDeep = 1500;                                               // game units
+	constexpr float kDeep = 1000;                                               // game units
 	int             tinted = 0;
 	for (std::size_t i = 0; i < water.size(); ++i) {
 		if (water[i] <= land[i]) {
 			continue;
 		}
-		const float depth = land[i] == kNothing ? 1.0f : std::min((water[i] - land[i]) * float(a_level) / kDeep, 1.0f);
+		const float depth = land[i] == kNothing ? 1.0f : std::min((water[i] - land[i]) * toGameUnits / kDeep, 1.0f);
 		const float strength = 0.6f + 0.35f * depth;
 		for (int channel = 0; channel < 3; ++channel) {
 			auto&       value = a_image.bgra[i * 4 + channel];

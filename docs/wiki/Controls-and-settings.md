@@ -29,6 +29,9 @@ Switch to it with `Alt`+`Tab`, because Skyrim holds the mouse while you play. Th
 | Pentagon | Fort or camp |
 | Hexagon | Ruin |
 
+- Quest targets in another world are not shown, for example one on Solstheim while you are in Skyrim.
+- Your own marker appears once you close the game's map, because the game pauses while that map is open.
+
 Filled: you have been there. Hollow: you only know about it.
 
 Names that would overlap are hidden. Zoom in to see them.

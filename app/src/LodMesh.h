@@ -6,8 +6,8 @@
 #include <vector>
 
 // The shape of the land in one square of distant terrain, and the water in it.
-// Coordinates are local to the square: x and y run from 0 to 4096, from the
-// south-west corner. Heights use the same scale.
+// Coordinates are local to the square and start in its south-west corner. The
+// square is normally 4096 units wide for every cell it covers.
 struct LodMesh
 {
 	struct Point

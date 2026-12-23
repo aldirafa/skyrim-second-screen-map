@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(SecondScreenMap VERSION 0.9.1 LANGUAGES C CXX)
+project(SecondScreenMap VERSION 0.9.2 LANGUAGES C CXX)
 
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/extern/CommonLibSSE-NG/extern/openvr/headers")
 	message(FATAL_ERROR "Submodules are missing. Run: git submodule update --init --recursive")

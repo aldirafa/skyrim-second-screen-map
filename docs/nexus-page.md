@@ -67,6 +67,8 @@ Most of the code and documentation was written with Claude Code, an AI coding to
 
 [size=4]Thanks[/size]
 The SKSE team, meh321 (Address Library), the CommonLibSSE-NG contributors, Sergii Kudlai (bcdec), and the authors of xLODGen and nifxml, whose public work explains the terrain mesh format.
+
+The mod is free. If you like it, you can find me on [url=https://ko-fi.com/aldirafa]Ko-fi[/url].
 ```
 
 ## Rules to remember
@@ -76,4 +78,4 @@ Checked on 23 December 2026; the first two links are Nexus Mods' own rules.
 - [AI use must be disclosed](https://help.nexusmods.com/article/180-ai-policy-changes-2026). All rules apply from 2 January 2027.
 - [Donation links are allowed](https://help.nexusmods.com/article/77-donation-options-guidelines), but not early access, extra files or favors in return, and no asking for donations.
 - TODO: Bethesda's own terms on mods and donations could not be opened automatically. Read them before turning on donations.
-- TODO: Ko-fi link
+- Ko-fi: https://ko-fi.com/aldirafa. Supporters get no extras; names are listed only if they agree.

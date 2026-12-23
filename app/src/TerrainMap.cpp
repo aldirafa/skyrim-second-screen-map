@@ -32,6 +32,7 @@ namespace
 		std::filesystem::path       looseFile;  // used if archive is null
 		std::shared_ptr<BsaArchive> archive;
 		BsaArchive::Entry           entry;
+		std::shared_ptr<TileSource> weaker;  // the file that this one replaces, if any
 
 		std::vector<std::uint8_t> Read() const
 		{
@@ -100,6 +101,29 @@ namespace
 		return TileKey{ level, numbers[1], numbers[2] };
 	}
 
+	void Replace(Tiles& a_tiles, const TileKey& a_key, TileSource a_source)
+	{
+		auto& current = a_tiles[a_key];
+		if (current.archive || !current.looseFile.empty()) {
+			a_source.weaker = std::make_shared<TileSource>(std::move(current));
+		}
+		current = std::move(a_source);
+	}
+
+	// Some mods come with meshes in the format of the older Skyrim. The mesh they
+	// replace still shows nearly the same water.
+	LodMesh ReadAnyMesh(const TileSource& a_source)
+	{
+		try {
+			return ReadLodMesh(a_source.Read());
+		} catch (const std::exception&) {
+			if (!a_source.weaker) {
+				throw;
+			}
+			return ReadAnyMesh(*a_source.weaker);
+		}
+	}
+
 	// Later finds replace earlier ones, so go from weakest to strongest, like the
 	// game: its own archives, archives of mods, loose files. (Between mods the
 	// real order is the load order, which is not known here.)
@@ -131,7 +155,7 @@ namespace
 						files.textures[*texture] = { {}, archive, std::move(entry) };
 						++textures;
 					} else if (const auto mesh = ParseTileName(entry.name, a_world, ".btr")) {
-						files.meshes[*mesh] = { {}, archive, std::move(entry) };
+						Replace(files.meshes, *mesh, { {}, archive, std::move(entry) });
 						++meshes;
 					}
 				}
@@ -148,7 +172,7 @@ namespace
 			std::error_code ignored;
 			for (const auto& file : std::filesystem::directory_iterator(a_data / a_kind / "terrain" / a_world, ignored)) {
 				if (const auto key = ParseTileName(FileName(file.path()), a_world, a_extension)) {
-					a_to[*key] = { file.path(), nullptr, {} };
+					Replace(a_to, *key, { file.path(), nullptr, {} });
 					++count;
 				}
 			}
@@ -328,7 +352,7 @@ namespace
 				auto image = DecodeDds(source.Read(), side);
 				if (const auto mesh = meshes.find(key); mesh != meshes.end()) {
 					try {
-						withWater += DrawWater(image, ReadLodMesh(mesh->second.Read()), key.level) > 0;
+						withWater += DrawWater(image, ReadAnyMesh(mesh->second), key.level) > 0;
 						++meshesRead;
 					} catch (const std::exception& error) {
 						++failures[std::string("water: ") + error.what()];  // the land is still fine
