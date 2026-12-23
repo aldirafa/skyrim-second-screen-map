@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Second Screen Map</title>
+  <desc id="desc">Two monitors side by side. Skyrim runs on the left one. The right one shows a map with the player's arrow, named places, a lake and a quest marker.</desc>
+  <defs>
+    <clipPath id="game"><rect x="500" y="118" width="286" height="176" rx="4"/></clipPath>
+    <clipPath id="map"><rect x="814" y="62" width="338" height="232" rx="4"/></clipPath>
+  </defs>
+  <rect width="1200" height="420" rx="24" fill="#1B2126"/>
+
+  <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <text x="56" y="112" font-size="20" fill="#9FB0B8">SKSE plugin for Skyrim SE/AE</text>
+    <text x="56" y="180" font-size="60" font-weight="700" fill="#F4EBD0">Second</text>
+    <text x="56" y="244" font-size="60" font-weight="700" fill="#F4EBD0">Screen Map</text>
+    <text x="56" y="298" font-size="24" fill="#D5DADC">Play on one monitor.</text>
+    <text x="56" y="330" font-size="24" fill="#D5DADC">See where you are on the other.</text>
+  </g>
+
+  <g id="game-monitor">
+    <path d="M620 304h46l6 40h-58z M590 344h106v8h-106z" fill="#3A444B"/>
+    <rect x="490" y="108" width="306" height="196" rx="9" fill="#0E1215"/>
+    <g clip-path="url(#game)">
+      <rect x="500" y="118" width="286" height="176" fill="#8FA9B5"/>
+      <path d="M500 226l52-58 26 24 46-62 40 50 22-20 100 82v52h-286z" fill="#5E7883"/>
+      <path d="M624 130l-24 32 14-4 10 12 12-12 14 6z M552 168l-14 16 12-2 14 4z" fill="#EDF1F0"/>
+      <path d="M500 246q76-30 150-8t136-8v64h-286z" fill="#5F6B4A"/>
+      <path d="M612 294q20-34 34-58l8 0q6 28 34 58z" fill="#A08F6A"/>
+      <path d="M560 128h166" stroke="#1B2126" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+      <path d="M690 123l5 5-5 5-5-5z" fill="#5AD1E6"/>
+    </g>
+  </g>
+
+  <g id="map-monitor">
+    <path d="M954 304h58l8 40h-74z M918 344h130v8h-130z" fill="#3A444B"/>
+    <rect x="804" y="52" width="358" height="252" rx="9" fill="#0E1215"/>
+    <g clip-path="url(#map)">
+      <rect x="814" y="62" width="338" height="232" fill="#69704F"/>
+      <path d="M814 62h338v44q-60 34-120 10t-110 20-108-8z" fill="#CDD4D3"/>
+      <path d="M814 190q40-24 74 2t60 70 20 40h-154z" fill="#7F7A5C"/>
+      <path d="M1152 150q-52 12-66 54t-60 90h126z" fill="#59623F"/>
+      <path d="M846 236q34-22 62-6t40 40-28 34-66-16-8-52z" fill="#3A6480"/>
+      <path d="M948 270q40-26 58-62t62-52 84-40" fill="none" stroke="#3A6480" stroke-width="7"/>
+      <g stroke="#14171A" stroke-width="3" paint-order="stroke" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">
+        <circle cx="1012" cy="176" r="8" fill="#F4EBD0"/><text x="1026" y="171" fill="#F4EBD0">Whiterun</text>
+        <path d="M870 144l9 15h-18z" fill="#C9A67A"/><text x="886" y="159" fill="#C9A67A">Cave</text>
+        <path d="M1104 246l10 10-10 10-10-10z" fill="#5AD1E6"/><text x="1034" y="262" fill="#5AD1E6">Quest</text>
+      </g>
+      <path d="M978 212l13 32-13-7-13 7z" fill="#F2C14E" stroke="#14171A" stroke-width="2.5" transform="rotate(28 978 230)"/>
+    </g>
+  </g>
+</svg>

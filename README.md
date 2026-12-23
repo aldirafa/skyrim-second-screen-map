@@ -1,24 +1,68 @@
-# skyrim-second-screen-map
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="Second Screen Map: play Skyrim on one monitor and see where you are on the other">
+</p>
 
-Mod Skyrim yang menampilkan map live dengan posisi player di monitor kedua.
+Skyrim's map covers the game when you open it. **Second Screen Map** puts a map
+on your second monitor instead, with an arrow that follows you as you walk.
 
-Target: Skyrim Anniversary Edition 1.6.1179 (GOG), SKSE64 2.2.6.
+> [!NOTE]
+> Version 0.9 is being tested. There is no public release yet.
 
-## Status
+## What it shows
 
-- [x] Tahap 1: plugin SKSE minimal
-- [x] Tahap 2: baca posisi, arah, dan worldspace player
-- [x] Tahap 3: aplikasi map di monitor kedua
-- [x] Tahap 4: sambungkan lewat shared memory
-- [ ] Tahap 5: kalibrasi, interior, Solstheim (tinggal tes Solstheim)
-- [ ] Tahap 6: marker lokasi, quest, dan marker buatan pemain
+- Your position and direction, live
+- Places you have discovered (filled symbols) and places you have only heard of (hollow symbols)
+- Targets of the quests you are following; faraway ones sit at the edge of the screen, in their direction
+- The marker you placed on the game's own map
+- Lakes, rivers and the sea
 
-## Build
+Indoors, the arrow stays at the place where you went in.
 
-Butuh Visual Studio dengan workload *Desktop development with C++* (termasuk
-CMake dan vcpkg) dan Git.
+The mod finds the second monitor by itself. With only one monitor it stays off.
 
-Buka **x64 Native Tools Command Prompt for VS**, lalu:
+## Controls
+
+These work while you play, without leaving the game.
+
+| Key | Action |
+|---|---|
+| `Page Up` / `Page Down` | Zoom in / out |
+| Arrow keys | Move the map |
+| `Home` | Back to the player |
+
+If you switch to the map window with `Alt`+`Tab`, you can also use the mouse:
+wheel to zoom, drag to move, double-click to return to the player. `Esc` closes
+the map. Keys can be [changed](https://github.com/aldirafa/skyrim-second-screen-map/wiki/Controls-and-settings).
+
+## Requirements
+
+- Skyrim Special Edition or Anniversary Edition. Developed on **1.6.1179 (GOG)**; other versions are untested. Skyrim VR is not supported.
+- [SKSE64](https://skse.silverlock.org/) for your game version
+- [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
+- Windows 10 or 11 and two monitors
+- About 250 MB of video memory
+
+To install, put the `SKSE` folder into Skyrim's `Data` folder, or install the zip
+with a mod manager. [Step-by-step guide](https://github.com/aldirafa/skyrim-second-screen-map/wiki/Installation)
+
+## How it works
+
+```mermaid
+flowchart LR
+  G["Skyrim + SKSE plugin"] -- "position, markers, keys<br>(shared memory)" --> A["Map app<br>on monitor 2"]
+  D["Your game's own<br>distant-terrain files"] --> A
+```
+
+- The **plugin** reads your position every frame and the markers once per second.
+- The **map app** is a separate program. It puts the map together from the terrain textures and meshes in your `Data` folder, so it also covers worlds added by mods that include them. No game files are shipped with the mod.
+- Neither part connects to the internet or changes your saves.
+
+[More details](https://github.com/aldirafa/skyrim-second-screen-map/wiki/How-it-works)
+
+## Build it yourself
+
+You need Git and Visual Studio 2026 with the *Desktop development with C++*
+workload, including CMake and vcpkg. In the **x64 Native Tools Command Prompt**:
 
 ```bat
 git clone --recurse-submodules https://github.com/aldirafa/skyrim-second-screen-map.git
@@ -27,38 +71,18 @@ cmake --preset release
 cmake --build --preset install
 ```
 
-Hasilnya ada di `dist/SKSE/Plugins/`: `SecondScreenMap.dll` (plugin) dan
-`SecondScreenMap/SecondScreenMapApp.exe` (aplikasi map).
+The mod is then in `dist`. See [Building](https://github.com/aldirafa/skyrim-second-screen-map/wiki/Building)
+for tests and command-line options.
 
-## Aplikasi map
+## Made with AI
 
-Plugin membuka aplikasi ini otomatis kalau ada monitor kedua, dan aplikasinya
-menutup sendiri waktu game berakhir. Kalau dibuka manual, yang tampil adalah rute
-demo di monitor kedua. Tutup dengan Esc setelah window-nya
-diklik. `--window` membuka window biasa, dan `--snapshot file.png` menyimpan satu
-frame ke gambar.
+Most of the code and documentation, and the picture above, were made with
+Claude Code, an AI coding tool. oichidan came up with the mod, decides what it
+does and tests it in the game.
 
-Map dirakit dari tekstur medan jarak jauh (LOD) milik game, jadi tidak ada gambar
-yang perlu disiapkan. Untuk memakai gambar sendiri, lihat `maps/maps.ini`.
+## License
 
-`--export-map Tamriel map.png` menyimpan seluruh map ke gambar, beserta laporan
-`map.txt`. Kalau `.exe` tidak berada di folder `Data` Skyrim, tambahkan
-`--data "<folder Data>"`.
+[GPL-3.0-or-later](LICENSE), with the modding exceptions of CommonLibSSE-NG.
+Libraries and their licenses are listed in [NOTICE.md](NOTICE.md).
 
-## Pasang
-
-Salin folder `dist/SKSE` ke folder `Data` Skyrim, atau jadikan isi `dist`
-sebagai mod di mod manager. Butuh SKSE64 dan Address Library for SKSE Plugins.
-
-Log: `Documents/My Games/Skyrim Special Edition GOG/SKSE/SecondScreenMap.log`
-
-## Struktur
-
-| Path | Isi |
-|---|---|
-| `plugin/` | Plugin SKSE (DLL yang dimuat game) |
-| `app/` | Aplikasi map di monitor kedua (Win32 + Direct2D) |
-| `shared/` | Format data yang dibagi plugin dan aplikasi |
-| `tests/` | Game palsu untuk mengetes sambungannya tanpa Skyrim |
-| `extern/bcdec` | Pembaca tekstur BC1-BC7 ([bcdec](https://github.com/iOrange/bcdec), MIT/Unlicense) |
-| `extern/CommonLibSSE-NG` | Library untuk mengakses engine Skyrim (submodule, v22.3.0, GPL-3.0) |
+This is an unofficial fan project that is not connected to Bethesda.

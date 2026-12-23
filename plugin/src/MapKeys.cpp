@@ -52,7 +52,7 @@ namespace
 					if (key.code != 0 && key.code == button->GetIDCode()) {
 						const float duration = button->HeldDuration();
 						if (IsPlaying()) {
-							key.total += button->IsDown() ? kTap : std::max(0.0f, duration - key.lastDuration);
+							key.total += button->IsDown() ? kTap : (std::max)(0.0f, duration - key.lastDuration);
 						}
 						key.lastDuration = duration;
 					}
