@@ -13,7 +13,7 @@ Draft for the mod page. Check everything marked TODO before publishing.
 - **Tags:** *AI-Generated Content*, because AI wrote most of the code. *AI Media* too, if the page keeps the AI-written description or uses `hero.svg`.
 - **Permissions:** GPL-3.0-or-later. Others may change and share it if they share the source under the same license.
 - **Donation Points:** opt in under the account's donation settings, then for this mod.
-- **Images:** TODO: 3 to 5 real screenshots or photos of both monitors
+- **Images:** `assets/screenshots`, all taken in the game. Use `riverwood.jpg` as the main one.
 
 ## Description
 
@@ -46,7 +46,7 @@ You can change the keys in maps.ini.
 [*]Address Library for SKSE Plugins
 [*]About 250 MB of video memory
 [/list]
-Developed on Anniversary Edition 1.6.1179 (GOG). TODO: other versions that have been tested. Skyrim VR is not supported.
+Tested on Anniversary Edition 1.6.1179 (GOG). Other versions, including Steam, have not been tested yet. Skyrim VR is not supported.
 
 [size=4]Installation[/size]
 Install it with your mod manager. You can add or remove it at any time; nothing is stored in your saves.

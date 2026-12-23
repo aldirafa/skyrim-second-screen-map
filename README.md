@@ -6,7 +6,11 @@ Skyrim's map covers the game when you open it. **Second Screen Map** puts a map
 on your second monitor instead, with an arrow that follows you as you walk.
 
 > [!NOTE]
-> Version 0.9 is being tested. There is no public release yet.
+> Version 1.0 has been tested on the GOG edition (1.6.1179). It is not on Nexus Mods yet.
+
+<p align="center">
+  <img src="./assets/screenshots/riverwood.jpg" width="100%" alt="Left: the live map, with an arrow by the river near Riverwood. Right: the game, with the player standing at that river.">
+</p>
 
 ## What it shows
 
@@ -76,7 +80,7 @@ for tests and command-line options.
 
 ## Made with AI
 
-Most of the code and documentation, and the picture above, were made with
+Most of the code and documentation, and the drawing at the top, were made with
 Claude Code, an AI coding tool. oichidan came up with the mod, decides what it
 does and tests it in the game.
 
