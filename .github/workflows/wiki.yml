@@ -1,0 +1,40 @@
+name: Wiki
+
+# docs/wiki is the source of the wiki. Edits made on the wiki itself are
+# overwritten the next time a page here changes.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+
+      - name: Copy the pages
+        run: |
+          rsync --archive --delete --exclude .git docs/wiki/ wiki/
+          cd wiki
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "Update from ${GITHUB_SHA::7}"
+          git push
