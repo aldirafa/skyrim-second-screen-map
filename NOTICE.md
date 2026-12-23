@@ -19,7 +19,7 @@ Source code: https://github.com/aldirafa/skyrim-second-screen-map
 | [CommonLibSSE-NG](https://github.com/alandtse/CommonLibVR) | GPL-3.0-or-later with exceptions; parts MIT |
 | [bcdec](https://github.com/iOrange/bcdec) | MIT or Unlicense |
 | [LZ4](https://github.com/lz4/lz4) library | BSD-2-Clause |
-| [spdlog](https://github.com/gabime/spdlog), [fmt](https://github.com/fmtlib/fmt) | MIT |
+| [spdlog](https://github.com/gabime/spdlog) | MIT |
 | [DirectXMath](https://github.com/microsoft/DirectXMath), [DirectXTK](https://github.com/microsoft/DirectXTK) | MIT |
 | [rapidcsv](https://github.com/d99kris/rapidcsv) | BSD-3-Clause |
 

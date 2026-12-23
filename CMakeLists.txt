@@ -22,7 +22,7 @@ install(FILES LICENSE NOTICE.md DESTINATION ${LICENSES})
 install(FILES extern/bcdec/LICENSE DESTINATION ${LICENSES} RENAME bcdec.txt)
 install(FILES extern/CommonLibSSE-NG/EXCEPTIONS.md DESTINATION ${LICENSES} RENAME CommonLibSSE-NG-EXCEPTIONS.md)
 install(DIRECTORY extern/CommonLibSSE-NG/licenses/ DESTINATION ${LICENSES}/CommonLibSSE-NG)
-foreach(library directxmath directxtk fmt lz4 rapidcsv spdlog)
+foreach(library directxmath directxtk lz4 rapidcsv spdlog)
 	install(FILES ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/${library}/copyright
 		DESTINATION ${LICENSES} RENAME ${library}.txt)
 endforeach()
