@@ -80,6 +80,7 @@ jobs:
             ./build/release/tests/FakeGame.exe $full $scene 4 --snapshot "live-$scene.png"
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path "live-$scene.png")) { throw "FakeGame $scene failed" }
           }
+          if ((Get-FileHash live-moved.png).Hash -eq (Get-FileHash live-outdoors.png).Hash) { throw "Map keys had no effect" }
           # The window must stay open during the game, and close when it ends.
           $game = Start-Process ./build/release/tests/FakeGame.exe $full, "outdoors", "5", "--window" -PassThru
           Start-Sleep 3

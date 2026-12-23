@@ -144,7 +144,7 @@ void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, con
 	}
 
 	if (!_worldLoaded || _world != a_player.mapWorld) {
-		if (_world != a_player.mapWorld) {
+		if (!_world.empty() && _world != a_player.mapWorld) {
 			_control.Reset();
 		}
 		LoadWorld(a_target, a_player.mapWorld);
