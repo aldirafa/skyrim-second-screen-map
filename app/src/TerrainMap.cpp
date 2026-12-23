@@ -2,6 +2,7 @@
 
 #include "BsaArchive.h"
 #include "DdsImage.h"
+#include "LodMesh.h"
 
 #include <algorithm>
 #include <charconv>
@@ -48,6 +49,12 @@ namespace
 
 	using Tiles = std::map<TileKey, TileSource>;
 
+	struct TerrainFiles
+	{
+		Tiles textures;
+		Tiles meshes;  // needed for the water
+	};
+
 	std::string Lower(std::string a_text)
 	{
 		for (auto& c : a_text) {
@@ -65,13 +72,13 @@ namespace
 	}
 
 	// "tamriel.4.-12.8.dds" to { 4, -12, 8 }. Normal maps ("..._n.dds") do not match.
-	std::optional<TileKey> ParseTileName(std::string_view a_name, std::string_view a_world)
+	std::optional<TileKey> ParseTileName(std::string_view a_name, std::string_view a_world, std::string_view a_extension)
 	{
-		if (!a_name.starts_with(a_world) || !a_name.ends_with(".dds")) {
+		if (!a_name.starts_with(a_world) || !a_name.ends_with(a_extension)) {
 			return std::nullopt;
 		}
 		a_name.remove_prefix(a_world.size());
-		a_name.remove_suffix(4);
+		a_name.remove_suffix(a_extension.size());
 
 		int         numbers[3]{};
 		const char* at = a_name.data();
@@ -96,7 +103,7 @@ namespace
 	// Later finds replace earlier ones, so go from weakest to strongest, like the
 	// game: its own archives, archives of mods, loose files. (Between mods the
 	// real order is the load order, which is not known here.)
-	Tiles FindTiles(const std::filesystem::path& a_data, const std::string& a_world, std::string& a_report, std::stop_token a_stop)
+	TerrainFiles FindTiles(const std::filesystem::path& a_data, const std::string& a_world, std::string& a_report, std::stop_token a_stop)
 	{
 		std::vector<std::filesystem::path> archives;
 		for (const auto& file : std::filesystem::directory_iterator(a_data)) {
@@ -110,39 +117,46 @@ namespace
 		});
 		a_report += "archives in Data: " + std::to_string(archives.size()) + "\n";
 
-		Tiles      tiles;
-		const auto folder = "textures\\terrain\\" + a_world;
+		TerrainFiles files;
+		const std::vector<std::string> folders{ "textures\\terrain\\" + a_world, "meshes\\terrain\\" + a_world };
 		for (const auto& path : archives) {
 			if (a_stop.stop_requested()) {
 				return {};
 			}
 			try {
 				const auto archive = std::make_shared<BsaArchive>(path);
-				int        found = 0;
-				for (auto& entry : archive->List(folder)) {
-					if (const auto key = ParseTileName(entry.name, a_world)) {
-						tiles[*key] = { {}, archive, std::move(entry) };
-						++found;
+				int        textures = 0, meshes = 0;
+				for (auto& entry : archive->List(folders)) {
+					if (const auto texture = ParseTileName(entry.name, a_world, ".dds")) {
+						files.textures[*texture] = { {}, archive, std::move(entry) };
+						++textures;
+					} else if (const auto mesh = ParseTileName(entry.name, a_world, ".btr")) {
+						files.meshes[*mesh] = { {}, archive, std::move(entry) };
+						++meshes;
 					}
 				}
-				if (found > 0) {
-					a_report += "  " + FileName(path) + ": " + std::to_string(found) + " tiles\n";
+				if (textures + meshes > 0) {
+					a_report += "  " + FileName(path) + ": " + std::to_string(textures) + " tiles, " + std::to_string(meshes) + " meshes\n";
 				}
 			} catch (const std::exception& error) {
 				a_report += "  " + FileName(path) + ": skipped, " + error.what() + "\n";
 			}
 		}
 
-		int             loose = 0;
-		std::error_code ignored;
-		for (const auto& file : std::filesystem::directory_iterator(a_data / "textures" / "terrain" / a_world, ignored)) {
-			if (const auto key = ParseTileName(FileName(file.path()), a_world)) {
-				tiles[*key] = { file.path(), nullptr, {} };
-				++loose;
+		const auto addLoose = [&](const char* a_kind, std::string_view a_extension, Tiles& a_to) {
+			int             count = 0;
+			std::error_code ignored;
+			for (const auto& file : std::filesystem::directory_iterator(a_data / a_kind / "terrain" / a_world, ignored)) {
+				if (const auto key = ParseTileName(FileName(file.path()), a_world, a_extension)) {
+					a_to[*key] = { file.path(), nullptr, {} };
+					++count;
+				}
 			}
-		}
-		a_report += "loose tiles: " + std::to_string(loose) + "\n";
-		return tiles;
+			return std::to_string(count);
+		};
+		a_report += "loose tiles: " + addLoose("textures", ".dds", files.textures);
+		a_report += ", loose meshes: " + addLoose("meshes", ".btr", files.meshes) + "\n";
+		return files;
 	}
 
 	// True for tiles without any land: the game fills those with a single color.
@@ -248,7 +262,7 @@ namespace
 
 	void Build(TerrainMap& a_map, const std::filesystem::path& a_data, const std::string& a_world, std::stop_token a_stop)
 	{
-		const auto tiles = FindTiles(a_data, a_world, a_map.report, a_stop);
+		const auto [tiles, meshes] = FindTiles(a_data, a_world, a_map.report, a_stop);
 		if (a_stop.stop_requested()) {
 			return;
 		}
@@ -299,7 +313,7 @@ namespace
 		// Detailed tiles first. Coarse ones only fill what is still missing, so
 		// most of them do not have to be read at all.
 		std::map<std::string, int> formats, failures;
-		int                        painted = 0;
+		int                        painted = 0, withWater = 0, meshesRead = 0;
 		for (const auto& [key, source] : tiles) {
 			if (a_stop.stop_requested()) {
 				return;
@@ -311,7 +325,15 @@ namespace
 				continue;  // also true for tiles outside the picture
 			}
 			try {
-				const auto image = DecodeDds(source.Read(), side);
+				auto image = DecodeDds(source.Read(), side);
+				if (const auto mesh = meshes.find(key); mesh != meshes.end()) {
+					try {
+						withWater += DrawWater(image, ReadLodMesh(mesh->second.Read()), key.level) > 0;
+						++meshesRead;
+					} catch (const std::exception& error) {
+						++failures[std::string("water: ") + error.what()];  // the land is still fine
+					}
+				}
 				Paint(a_map, image, left, top, side);
 				++formats["level " + std::to_string(key.level) + " " + image.format];
 				++painted;
@@ -328,6 +350,7 @@ namespace
 		for (const auto& [reason, count] : failures) {
 			a_map.report += "FAILED " + std::to_string(count) + " x " + reason + "\n";
 		}
+		a_map.report += "water: in " + std::to_string(withWater) + " of " + std::to_string(meshesRead) + " meshes\n";
 		if (painted == 0) {
 			a_map.error = "terrain textures could not be read: " + failures.begin()->first;
 		}

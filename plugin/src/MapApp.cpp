@@ -72,3 +72,13 @@ std::filesystem::path MapApp::DefaultPath()
 {
 	return DataFolder() / L"SKSE" / L"Plugins" / L"SecondScreenMap" / L"SecondScreenMapApp.exe";
 }
+
+unsigned long MapApp::ReadSetting(const wchar_t* a_section, const wchar_t* a_name, unsigned long a_default)
+{
+	const auto file = DefaultPath().parent_path() / L"maps" / L"maps.ini";
+	wchar_t    text[32]{};
+	GetPrivateProfileStringW(a_section, a_name, L"", text, ARRAYSIZE(text), file.c_str());
+	wchar_t*   end = text;
+	const auto value = wcstoul(text, &end, 0);
+	return end == text ? a_default : value;
+}

@@ -10,3 +10,8 @@ add_executable(TerrainMapTest TerrainMapTest.cpp)
 target_compile_definitions(TerrainMapTest PRIVATE NOMINMAX)
 target_compile_options(TerrainMapTest PRIVATE /W4 /utf-8 /permissive-)
 target_link_libraries(TerrainMapTest PRIVATE TerrainMap)
+
+add_executable(ViewControlTest ViewControlTest.cpp)
+target_include_directories(ViewControlTest PRIVATE ${CMAKE_SOURCE_DIR}/app/src)
+target_compile_definitions(ViewControlTest PRIVATE NOMINMAX)
+target_compile_options(ViewControlTest PRIVATE /W4 /utf-8 /permissive-)

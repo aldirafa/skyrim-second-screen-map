@@ -1,4 +1,5 @@
 #include "MapApp.h"
+#include "MapKeys.h"
 #include "PlayerTracker.h"
 
 static void Start()
@@ -17,6 +18,7 @@ static void Start()
 	}
 	SKSE::log::info("Map app started.");
 	PlayerTracker::Install();
+	MapKeys::Install();
 }
 
 // SKSE broadcasts messages as the game starts up. Most of the game's own objects

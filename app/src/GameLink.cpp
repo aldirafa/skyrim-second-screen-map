@@ -69,3 +69,13 @@ const std::vector<MapMarker>& GameLink::ReadMarkers()
 	}
 	return _markers;
 }
+
+std::array<std::uint32_t, kMapKeyCount> GameLink::ReadKeys()
+{
+	std::array<std::uint32_t, kMapKeyCount> held{};
+	for (std::size_t i = 0; i < held.size(); ++i) {
+		held[i] = _last.keyMilliseconds[i] - _keysSeen[i];
+		_keysSeen[i] = _last.keyMilliseconds[i];
+	}
+	return held;
+}

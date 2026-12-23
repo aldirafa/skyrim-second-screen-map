@@ -11,6 +11,20 @@
 #include <string>
 #include <string_view>
 
+// Keys that zoom and move the map. The game has the keyboard while playing, so
+// the plugin watches them and the app acts on them.
+enum MapKey
+{
+	kZoomIn,
+	kZoomOut,
+	kMoveNorth,
+	kMoveSouth,
+	kMoveWest,
+	kMoveEast,
+	kFollowPlayer,
+	kMapKeyCount
+};
+
 struct MapData
 {
 	// Last known position outdoors. Indoors these stay as they were, because
@@ -22,6 +36,10 @@ struct MapData
 
 	char          place[128]{};  // where the player is now, as UTF-8
 	std::uint32_t interior{};    // 1 = indoors
+
+	// How long each key has been held since the game started. The app looks at
+	// the difference, so it cannot miss a short press between two frames.
+	std::uint32_t keyMilliseconds[kMapKeyCount]{};
 };
 
 enum class MarkerKind : std::uint16_t

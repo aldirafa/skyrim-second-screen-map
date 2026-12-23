@@ -5,13 +5,16 @@
 #include "TerrainMap.h"
 
 #include <shellapi.h>
+#include <windowsx.h>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using Microsoft::WRL::ComPtr;
 
@@ -30,6 +33,7 @@ namespace
 		GameLink                      game;  // not open: play the demo route
 		std::filesystem::path         data;  // Skyrim's Data folder
 		bool                          windowed{};
+		POINT                         dragFrom{};  // while the left mouse button is down
 		std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 	};
 
@@ -50,6 +54,37 @@ namespace
 		return a_app.game.IsOpen() ? a_app.game.ReadMarkers() : DemoMarkers();
 	}
 
+	// The keys come from the game, or from this window when it has the keyboard.
+	void UseKey(App& a_app, int a_key, float a_seconds)
+	{
+		auto&           view = a_app.view->Control();
+		constexpr float kZoomPerSecond = 3.0f, kPixelsPerSecond = 900.0f;
+		const float     distance = a_seconds * kPixelsPerSecond;
+		switch (a_key) {
+		case kZoomIn: view.Zoom(std::pow(kZoomPerSecond, a_seconds)); break;
+		case kZoomOut: view.Zoom(std::pow(kZoomPerSecond, -a_seconds)); break;
+		case kMoveNorth: view.Pan(0, distance); break;
+		case kMoveSouth: view.Pan(0, -distance); break;
+		case kMoveWest: view.Pan(-distance, 0); break;
+		case kMoveEast: view.Pan(distance, 0); break;
+		case kFollowPlayer: view.Follow(); break;
+		default: break;
+		}
+	}
+
+	void UseGameKeys(App& a_app)
+	{
+		if (!a_app.game.IsOpen()) {
+			return;
+		}
+		const auto held = a_app.game.ReadKeys();
+		for (int key = 0; key < kMapKeyCount; ++key) {
+			if (held[key] != 0) {
+				UseKey(a_app, key, held[key] / 1000.0f);
+			}
+		}
+	}
+
 	void Paint(App& a_app, HWND a_window)
 	{
 		RECT client{};
@@ -66,8 +101,10 @@ namespace
 		}
 
 		const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - a_app.start;
+		const auto state = CurrentState(a_app, elapsed.count());
+		UseGameKeys(a_app);
 		a_app.target->BeginDraw();
-		a_app.view->Draw(*a_app.target.Get(), CurrentState(a_app, elapsed.count()), CurrentMarkers(a_app), GetDpiForWindow(a_window) / 96.0f);
+		a_app.view->Draw(*a_app.target.Get(), state, CurrentMarkers(a_app), GetDpiForWindow(a_window) / 96.0f);
 		if (a_app.target->EndDraw() == D2DERR_RECREATE_TARGET) {
 			a_app.view->ReleaseTargetResources();  // the graphics card was reset
 			a_app.target.Reset();
@@ -116,7 +153,34 @@ namespace
 		case WM_KEYDOWN:
 			if (a_wparam == VK_ESCAPE) {
 				DestroyWindow(a_window);
+				return 0;
 			}
+			for (const auto [virtualKey, mapKey] : { std::pair{ VK_PRIOR, kZoomIn }, { VK_NEXT, kZoomOut }, { VK_UP, kMoveNorth },
+					 { VK_DOWN, kMoveSouth }, { VK_LEFT, kMoveWest }, { VK_RIGHT, kMoveEast }, { VK_HOME, kFollowPlayer } }) {
+				if (a_wparam == static_cast<WPARAM>(virtualKey)) {
+					UseKey(*app, mapKey, 0.1f);  // Windows repeats this message while a key is down
+				}
+			}
+			return 0;
+		case WM_MOUSEWHEEL:
+			UseKey(*app, kZoomIn, 0.2f * GET_WHEEL_DELTA_WPARAM(a_wparam) / WHEEL_DELTA);
+			return 0;
+		case WM_LBUTTONDOWN:
+			SetCapture(a_window);  // keep following the mouse outside the window
+			app->dragFrom = { GET_X_LPARAM(a_lparam), GET_Y_LPARAM(a_lparam) };
+			return 0;
+		case WM_MOUSEMOVE:
+			if (GetCapture() == a_window) {
+				const POINT to{ GET_X_LPARAM(a_lparam), GET_Y_LPARAM(a_lparam) };
+				app->view->Control().Pan(static_cast<float>(app->dragFrom.x - to.x), static_cast<float>(to.y - app->dragFrom.y));
+				app->dragFrom = to;
+			}
+			return 0;
+		case WM_LBUTTONUP:
+			ReleaseCapture();
+			return 0;
+		case WM_LBUTTONDBLCLK:
+			app->view->Control().Follow();
 			return 0;
 		case WM_DESTROY:
 			PostQuitMessage(0);
@@ -176,6 +240,7 @@ namespace
 		if (FAILED(hr)) return hr;
 
 		const auto state = CurrentState(a_app, 19.5);
+		UseGameKeys(a_app);
 		target->BeginDraw();
 		a_app.view->Draw(*target.Get(), state, CurrentMarkers(a_app), 1.0f);  // starts loading the map
 		a_app.view->WaitForTerrain();
@@ -236,6 +301,7 @@ namespace
 
 		const WNDCLASSEXW windowClass{
 			.cbSize = sizeof(windowClass),
+			.style = CS_DBLCLKS,
 			.lpfnWndProc = WindowProc,
 			.hInstance = a_instance,
 			.hCursor = LoadCursorW(nullptr, IDC_ARROW),

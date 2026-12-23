@@ -7,8 +7,10 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -84,6 +86,63 @@ namespace
 		return out + names + contents;
 	}
 
+	void F32(Bytes& a_to, float a_value) { std::uint32_t bits; std::memcpy(&bits, &a_value, 4); U32(a_to, bits); }
+
+	void Object(Bytes& a_to, float a_z)  // the part nodes and shapes share, moved up by a_z
+	{
+		U32(a_to, 0xFFFFFFFF); U32(a_to, 0); U32(a_to, 0xFFFFFFFF); U32(a_to, 14);
+		F32(a_to, 0); F32(a_to, 0); F32(a_to, a_z);
+		for (int i = 0; i < 9; ++i) F32(a_to, i % 4 == 0 ? 1.0f : 0.0f);
+		F32(a_to, 1); U32(a_to, 0xFFFFFFFF);
+	}
+
+	Bytes Node(float a_z, std::initializer_list<int> a_children)
+	{
+		Bytes out;
+		Object(out, a_z);
+		U32(out, std::uint32_t(a_children.size()));
+		for (const int child : a_children) U32(out, child);
+		U32(out, 0); U32(out, 0xFFFFFFFF); U32(out, 0);
+		return out;
+	}
+
+	// A sheet over part of the square, from a_west to a_east, with a height at each end.
+	Bytes Sheet(float a_west, float a_east, float a_westZ, float a_eastZ)
+	{
+		Bytes out;
+		Object(out, 0);
+		for (int i = 0; i < 4; ++i) F32(out, 0);
+		U32(out, 0xFFFFFFFF); U32(out, 0xFFFFFFFF); U32(out, 0xFFFFFFFF);
+		U64(out, 0x4 | std::uint64_t{ 1 } << 44);  // 16 bytes per vertex, only a position
+		U16(out, 2); U16(out, 4); U32(out, 4 * 16 + 2 * 6);
+		for (const auto& [x, y] : { std::pair{ a_west, 0.0f }, { a_east, 0.0f }, { a_east, 4096.0f }, { a_west, 4096.0f } }) {
+			F32(out, x); F32(out, y); F32(out, x == a_west ? a_westZ : a_eastZ); U32(out, 0);
+		}
+		for (const unsigned corner : { 0, 1, 2, 0, 2, 3 }) U16(out, corner);
+		U32(out, 0);
+		return out;
+	}
+
+	// A terrain LOD mesh: land that slopes down to the east, and water at height 0
+	// (-100 in a node that is moved up by 100).
+	Bytes Btr()
+	{
+		const Bytes blocks[]{ Node(0, { 1, 2 }), Sheet(0, 4096, 500, -500), Node(100, { 3 }), Sheet(0, 4096, -100, -100) };
+		const int   types[]{ 0, 1, 0, 1 };
+		Bytes       out("Gamebryo File Format, Version 20.2.0.7\n");
+		U32(out, 0x14020007); out += char(1); U32(out, 12); U32(out, 4); U32(out, 100);
+		for (int i = 0; i < 3; ++i) { out += char(1); out += '\0'; }
+		U16(out, 2);
+		for (const std::string type : { "BSMultiBoundNode", "BSTriShape" }) { U32(out, std::uint32_t(type.size())); out += type; }
+		for (const int type : types) U16(out, type);
+		for (const auto& block : blocks) U32(out, std::uint32_t(block.size()));
+		U32(out, 1); U32(out, 5); U32(out, 5); out += "chunk";
+		U32(out, 0);
+		for (const auto& block : blocks) out += block;
+		U32(out, 1); U32(out, 0);
+		return out;
+	}
+
 	void Save(const std::filesystem::path& a_path, const Bytes& a_bytes)
 	{
 		std::filesystem::create_directories(a_path.parent_path());
@@ -131,6 +190,7 @@ int main(int a_argc, char** a_argv)
 			{ "tamriel.8.0.-8.dds", Dds(256, kGreen, kGreen) },
 			{ "tamriel.8.8.0.dds", Dds(256, kRed, kRed) },
 			{ "tamriel.4.4.-4_n.dds", Dds(64, kWhite, kWhite) } } },
+		{ "meshes\\terrain\\tamriel", { { "tamriel.4.0.-4.btr", Btr() }, { "tamriel.4.4.-4.btr", "nonsense" } } },
 		{ "textures\\zzz", { { "c.dds", "z" } } } }, "tamriel.4.8.-4.dds"));
 	Save(data / "A Mod.bsa", Bsa({ { folder, { { "Tamriel.4.8.-4.dds", Dds(128, kWhite, kWhite) } } } }, ""));
 	Save(data / "textures" / "terrain" / "tamriel" / "Tamriel.4.4.0.DDS", Dds(256, kBlue, kBlue));
@@ -146,7 +206,9 @@ int main(int a_argc, char** a_argv)
 	Check(map.width == 12 * 64 && map.height == 8 * 64, "has the right size");
 	Check(At(map, 5.5, -0.5) == "100", "north half of a tile is up");
 	Check(At(map, 5.5, -3.5) == "010", "south half of a tile is down");
-	Check(At(map, 1.5, -1.5) == "111", "larger tile is scaled down");
+	Check(At(map, 1.0, -1.5) == "111", "larger tile is scaled down, land above the water stays as it is");
+	Check(At(map, 3.9, -1.5) == "000", "land below the water is tinted");
+	Check(map.report.find("water: in 1 of 1 meshes") != std::string::npos && map.report.find("water: not a mesh") != std::string::npos, "a broken mesh only costs its water");
 	Check(At(map, 9.5, -1.5) == "111", "a mod's archive beats the game's");
 	Check(At(map, 5.5, 2.5) == "001", "a loose file beats archives");
 	Check(At(map, 9.5, 2.5) == "100", "a coarse tile fills a gap");

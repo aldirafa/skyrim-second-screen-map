@@ -54,6 +54,9 @@ jobs:
           Remove-Item "$maps/Tamriel.png"
           Set-Content "$maps/maps.ini" $ini -NoNewline
 
+          ./build/release/tests/ViewControlTest.exe
+          if ($LASTEXITCODE -ne 0) { throw "ViewControlTest failed" }
+
           # Terrain from a made-up Data folder. The path has a space, like the real one.
           ./build/release/tests/TerrainMapTest.exe "fake data"
           if ($LASTEXITCODE -ne 0) { throw "TerrainMapTest failed" }
@@ -73,7 +76,7 @@ jobs:
 
           # Live data, sent by the plugin's own connection code.
           $full = (Resolve-Path $exe).Path
-          foreach ($scene in "empty", "outdoors", "indoors") {
+          foreach ($scene in "empty", "outdoors", "indoors", "moved") {
             ./build/release/tests/FakeGame.exe $full $scene 4 --snapshot "live-$scene.png"
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path "live-$scene.png")) { throw "FakeGame $scene failed" }
           }

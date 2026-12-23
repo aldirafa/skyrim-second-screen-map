@@ -1,4 +1,4 @@
-// Usage: FakeGame <SecondScreenMapApp.exe> <empty|outdoors|indoors> <seconds> [app arguments]
+// Usage: FakeGame <SecondScreenMapApp.exe> <empty|outdoors|indoors|moved> <seconds> [app arguments]
 #include "MapApp.h"
 #include "SharedState.h"
 
@@ -34,6 +34,10 @@ int wmain(int a_argc, wchar_t** a_argv)
 	if (scene == L"indoors") {
 		CopyText(data.place, "Breezehome \xC3\xA9");  // UTF-8, to check accents too
 		data.interior = 1;
+	}
+	if (scene == L"moved") {
+		data.keyMilliseconds[kZoomOut] = 1000;
+		data.keyMilliseconds[kMoveNorth] = 400;
 	}
 	MapApp::Publish(data);
 

@@ -5,6 +5,7 @@
 
 #include <windows.h>
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -24,11 +25,15 @@ public:
 
 	const std::vector<MapMarker>& ReadMarkers();
 
+	// How many milliseconds each map key was held since the last call.
+	std::array<std::uint32_t, kMapKeyCount> ReadKeys();
+
 private:
 	HANDLE             _game{};
 	HANDLE             _mapping{};
 	const SharedState* _shared{};
 	MapData            _last;
+	std::uint32_t      _keysSeen[kMapKeyCount]{};
 
 	std::uint32_t               _markersSequence{};
 	std::unique_ptr<MarkerList> _buffer = std::make_unique<MarkerList>();

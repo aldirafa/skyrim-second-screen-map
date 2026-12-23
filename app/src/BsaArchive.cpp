@@ -130,7 +130,7 @@ std::vector<std::uint8_t> BsaArchive::ReadAt(std::uint64_t a_offset, std::size_t
 	return result;
 }
 
-std::vector<BsaArchive::Entry> BsaArchive::List(std::string_view a_folder)
+std::vector<BsaArchive::Entry> BsaArchive::List(const std::vector<std::string>& a_folders)
 {
 	// Layout: folder records, then per folder its name and file records, then all file names.
 	const std::uint64_t folderRecords = std::uint64_t{ _folderCount } * kFolderRecordSize;
@@ -142,6 +142,7 @@ std::vector<BsaArchive::Entry> BsaArchive::List(std::string_view a_folder)
 	Cursor names(table, static_cast<std::size_t>(folderRecords + fileRecords));
 
 	std::vector<Entry> result;
+	std::size_t        wantedLeft = a_folders.size();
 	for (std::uint32_t folder = 0; folder < _folderCount; ++folder) {
 		folders.Take(8);  // hash
 		const auto count = folders.U32();
@@ -149,7 +150,8 @@ std::vector<BsaArchive::Entry> BsaArchive::List(std::string_view a_folder)
 
 		const std::size_t nameLength = *files.Take(1);  // includes the terminating zero
 		const auto*       nameBytes = reinterpret_cast<const char*>(files.Take(nameLength));
-		const bool        wanted = Lower(std::string(nameBytes, nameLength > 0 ? nameLength - 1 : 0)) == a_folder;
+		const bool        wanted = std::ranges::find(a_folders, Lower(std::string(nameBytes, nameLength > 0 ? nameLength - 1 : 0))) != a_folders.end();
+		wantedLeft -= wanted;
 
 		for (std::uint32_t file = 0; file < count; ++file) {
 			files.Take(8);  // hash
@@ -161,7 +163,7 @@ std::vector<BsaArchive::Entry> BsaArchive::List(std::string_view a_folder)
 				result.push_back({ Lower(std::move(name)), offset, size & kSizeMask, ((_flags & kCompressed) != 0) != flipped });
 			}
 		}
-		if (wanted) {
+		if (wantedLeft == 0) {
 			break;
 		}
 	}

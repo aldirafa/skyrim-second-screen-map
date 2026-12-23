@@ -2,12 +2,13 @@
 # and builds SecondScreenMap.dll.
 add_commonlibsse_plugin(SecondScreenMap
 	NAME "SecondScreenMap"
-	AUTHOR "aldirafa"
+	AUTHOR "oichidan"
 	VERSION ${PROJECT_VERSION}
 	USE_ADDRESS_LIBRARY
 	SOURCES
 		src/main.cpp
 		src/MapApp.cpp
+		src/MapKeys.cpp
 		src/MarkerTracker.cpp
 		src/PlayerTracker.cpp)
 

@@ -14,15 +14,6 @@ namespace
 {
 	constexpr float kCellSize = 4096.0f;
 
-	// Center of the view along one axis: follow the player, but stop at the map's edge.
-	float ClampCenter(float a_player, float a_min, float a_max, float a_viewSize)
-	{
-		if (a_max - a_min <= a_viewSize) {
-			return (a_min + a_max) / 2;
-		}
-		return std::clamp(a_player, a_min + a_viewSize / 2, a_max - a_viewSize / 2);
-	}
-
 	// Game units to pixels. North is up in the game, but pixel rows count downwards.
 	D2D1_POINT_2F ToScreen(float a_x, float a_y, D2D1_POINT_2F a_center, float a_scale, D2D1_SIZE_F a_size)
 	{
@@ -153,18 +144,18 @@ void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, con
 	}
 
 	if (!_worldLoaded || _world != a_player.mapWorld) {
+		if (_world != a_player.mapWorld) {
+			_control.Reset();
+		}
 		LoadWorld(a_target, a_player.mapWorld);
 	}
 	FinishTerrain(a_target);
 
 	const auto size = a_target.GetSize();
 	const auto cells = std::max(1u, GetPrivateProfileIntW(L"View", L"CellsAcross", 24, (_mapsFolder / L"maps.ini").c_str()));
-	const float scale = size.width / (static_cast<float>(cells) * kCellSize);  // pixels per game unit
-
-	const D2D1_POINT_2F center{
-		ClampCenter(a_player.x, _bounds.west, _bounds.east, size.width / scale),
-		ClampCenter(a_player.y, _bounds.south, _bounds.north, size.height / scale)
-	};
+	const auto view = _control.Update(a_player.x, a_player.y, _bounds, size.width, size.height, static_cast<float>(cells));
+	const float         scale = view.scale;
+	const D2D1_POINT_2F center{ view.x, view.y };
 
 	a_target.SetTransform(D2D1::Matrix3x2F::Identity());
 	a_target.Clear(D2D1::ColorF(0x14171A));
@@ -188,6 +179,9 @@ void MapView::Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, con
 
 	auto label = a_player.interior ? a_player.place + L" (indoors)" :
 	                                 std::format(L"{}   x {:.0f}  y {:.0f}", a_player.place, a_player.x, a_player.y);
+	if (!_control.IsFollowing()) {
+		label += L"   |   Home: back to the player";
+	}
 	if (!_note.empty()) {
 		label += L"   |   " + _note;
 	}

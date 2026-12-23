@@ -4,6 +4,7 @@ find_package(lz4 CONFIG REQUIRED)
 add_library(TerrainMap STATIC
 	src/BsaArchive.cpp
 	src/DdsImage.cpp
+	src/LodMesh.cpp
 	src/TerrainMap.cpp)
 target_include_directories(TerrainMap PUBLIC src PRIVATE ${CMAKE_SOURCE_DIR}/extern/bcdec)
 target_compile_definitions(TerrainMap PRIVATE NOMINMAX)

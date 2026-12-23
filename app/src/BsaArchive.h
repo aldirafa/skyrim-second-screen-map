@@ -22,8 +22,8 @@ public:
 
 	explicit BsaArchive(const std::filesystem::path& a_file);
 
-	// a_folder: lower case with backslashes, e.g. "textures\\terrain\\tamriel"
-	std::vector<Entry> List(std::string_view a_folder);
+	// Folders are lower case with backslashes, e.g. "textures\\terrain\\tamriel"
+	std::vector<Entry> List(const std::vector<std::string>& a_folders);
 
 	std::vector<std::uint8_t> Read(const Entry& a_entry);
 

@@ -1,6 +1,7 @@
 #include "PlayerTracker.h"
 
 #include "MapApp.h"
+#include "MapKeys.h"
 #include "MarkerTracker.h"
 #include "SharedState.h"
 
@@ -46,6 +47,7 @@ namespace
 		if (!ReadPlayer(a_player, current)) {
 			return;
 		}
+		MapKeys::Store(current);
 		MapApp::Publish(current);
 		MarkerTracker::Update(a_player, mapWorld);
 
@@ -83,5 +85,6 @@ void PlayerTracker::Reset()
 	current = {};
 	mapWorld = nullptr;
 	MarkerTracker::Reset();
+	MapKeys::Store(current);
 	MapApp::Publish(current);
 }

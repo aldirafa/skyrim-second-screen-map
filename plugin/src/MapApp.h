@@ -21,6 +21,9 @@ namespace MapApp
 	void Publish(const MapData& a_data);
 	void Publish(const MarkerList& a_markers);
 
+	// A number from the app's maps.ini. Accepts decimal and hexadecimal (0xC9).
+	unsigned long ReadSetting(const wchar_t* a_section, const wchar_t* a_name, unsigned long a_default);
+
 	// Skyrim's Data folder, and the app inside it.
 	std::filesystem::path DataFolder();
 	std::filesystem::path DefaultPath();

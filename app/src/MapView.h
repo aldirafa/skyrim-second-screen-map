@@ -2,6 +2,7 @@
 
 #include "PlayerState.h"
 #include "TerrainMap.h"
+#include "ViewControl.h"
 
 #include <windows.h>
 
@@ -25,6 +26,8 @@ public:
 
 	void Draw(ID2D1RenderTarget& a_target, const PlayerState& a_player, const std::vector<MapMarker>& a_markers, float a_uiScale);
 
+	ViewControl& Control() { return _control; }
+
 	// Blocks until a map that is being put together is done. For snapshots.
 	void WaitForTerrain() const;
 
@@ -32,11 +35,6 @@ public:
 	void ReleaseTargetResources();
 
 private:
-	struct Bounds
-	{
-		float west{}, east{}, south{}, north{};  // game units
-	};
-
 	void LoadWorld(ID2D1RenderTarget& a_target, const std::wstring& a_world);
 	void LoadPicture(ID2D1RenderTarget& a_target, const std::wstring& a_name);
 	void StartTerrain(const std::wstring& a_world);
@@ -53,7 +51,8 @@ private:
 
 	bool                                 _worldLoaded{};
 	std::wstring                         _world;
-	Bounds                               _bounds;
+	ViewControl::Area                    _bounds;
+	ViewControl                          _control;
 	Microsoft::WRL::ComPtr<ID2D1Bitmap>  _image;  // null: draw a grid instead
 	std::wstring                         _note;   // why there is no picture
 
